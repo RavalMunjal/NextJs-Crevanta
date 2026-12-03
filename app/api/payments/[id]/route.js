@@ -2,10 +2,14 @@ import connectToDatabase from "@/lib/mongodb";
 import Payment from "@/models/Payment";
 import Project from "@/models/Project";
 import { jsonResponse } from "@/lib/utils";
+import { logActivity } from "@/lib/activity";
 import { rupeesToPaise, paiseToRupees } from "@/lib/calculations";
 import mongoose from "mongoose";
 
 export const runtime = "nodejs";
+
+const ALLOWED_METHODS = ["Cash", "UPI", "Bank Transfer", "Card", "Other"];
+const ALLOWED_TYPES = ["Advance", "Partial", "Final"];
 
 /**
  * GET /api/payments/[id]
@@ -22,7 +26,7 @@ export async function GET(request, { params }) {
 
     const payment = await Payment.findById(id).populate({
       path: "project",
-      select: "title agreedAmount client",
+      select: "title agreedAmount client status",
       populate: { path: "client", select: "fullName company email phone" },
     });
 
@@ -39,7 +43,7 @@ export async function GET(request, { params }) {
 
 /**
  * PATCH /api/payments/[id]
- * Edit payment details with balance validation
+ * Edit payment details with strict balance validation
  */
 export async function PATCH(request, { params }) {
   try {
@@ -68,9 +72,11 @@ export async function PATCH(request, { params }) {
       }
 
       const newPaise = rupeesToPaise(amountRupees);
-
-      // Check project balance excluding this payment's current amount
       const project = await Project.findById(existingPayment.project);
+      if (!project) {
+        return jsonResponse(false, "Associated project not found", null, 404);
+      }
+
       const otherPayments = await Payment.find({
         project: existingPayment.project,
         _id: { $ne: id },
@@ -91,9 +97,28 @@ export async function PATCH(request, { params }) {
       updateData.amount = newPaise;
     }
 
-    if (paymentDate !== undefined) updateData.paymentDate = new Date(paymentDate);
-    if (paymentMethod !== undefined) updateData.paymentMethod = paymentMethod;
-    if (paymentType !== undefined) updateData.paymentType = paymentType;
+    if (paymentDate !== undefined) {
+      const parsedDate = new Date(paymentDate);
+      if (isNaN(parsedDate.getTime())) {
+        return jsonResponse(false, "Invalid payment date", null, 400);
+      }
+      updateData.paymentDate = parsedDate;
+    }
+
+    if (paymentMethod !== undefined) {
+      if (!ALLOWED_METHODS.includes(paymentMethod)) {
+        return jsonResponse(false, "Invalid payment method", null, 400);
+      }
+      updateData.paymentMethod = paymentMethod;
+    }
+
+    if (paymentType !== undefined) {
+      if (!ALLOWED_TYPES.includes(paymentType)) {
+        return jsonResponse(false, "Invalid payment type", null, 400);
+      }
+      updateData.paymentType = paymentType;
+    }
+
     if (referenceNumber !== undefined) updateData.referenceNumber = referenceNumber.trim();
     if (notes !== undefined) updateData.notes = notes.trim();
 
@@ -102,8 +127,15 @@ export async function PATCH(request, { params }) {
       runValidators: true,
     }).populate({
       path: "project",
-      select: "title agreedAmount client",
-      populate: { path: "client", select: "fullName company" },
+      select: "title agreedAmount client status",
+      populate: { path: "client", select: "fullName company email" },
+    });
+
+    await logActivity({
+      project: existingPayment.project,
+      title: "Payment Updated",
+      description: `Updated payment record of Rs. ${paiseToRupees(updatedPayment.amount).toLocaleString("en-IN")}`,
+      type: "PAYMENT_UPDATED",
     });
 
     return jsonResponse(true, "Payment updated successfully", updatedPayment);
@@ -130,6 +162,13 @@ export async function DELETE(request, { params }) {
     if (!deleted) {
       return jsonResponse(false, "Payment not found", null, 404);
     }
+
+    await logActivity({
+      project: deleted.project,
+      title: "Payment Deleted",
+      description: `Deleted payment record of Rs. ${paiseToRupees(deleted.amount).toLocaleString("en-IN")}`,
+      type: "PAYMENT_DELETED",
+    });
 
     return jsonResponse(true, "Payment record deleted successfully", { id });
   } catch (error) {

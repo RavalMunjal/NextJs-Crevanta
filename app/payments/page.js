@@ -6,23 +6,16 @@ import {
   CreditCard,
   Plus,
   Search,
-  Filter,
   Download,
   Edit,
   Trash2,
-  Calendar,
-  Building2,
-  Briefcase,
-  IndianRupee,
-  FileText,
-  CheckCircle,
 } from "lucide-react";
 import Loading from "@/components/Loading";
 import EmptyState from "@/components/EmptyState";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import PaymentForm from "@/components/PaymentForm";
 import { formatDate } from "@/lib/utils";
-import { formatINR, paiseToRupees } from "@/lib/calculations";
+import { formatINR } from "@/lib/calculations";
 import { generatePaymentReceiptPDF } from "@/lib/pdfReceipt";
 
 export default function PaymentsPage() {
@@ -31,7 +24,8 @@ export default function PaymentsPage() {
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Filters
+  // Search & Filters
+  const [search, setSearch] = useState("");
   const [selectedProject, setSelectedProject] = useState("");
   const [selectedClient, setSelectedClient] = useState("");
   const [selectedMethod, setSelectedMethod] = useState("");
@@ -45,11 +39,11 @@ export default function PaymentsPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // Fetch payments
-  const fetchPayments = useCallback(async () => {
+  const getPayments = useCallback(async () => {
     try {
       setLoading(true);
       const params = new URLSearchParams();
+      if (search.trim()) params.set("search", search.trim());
       if (selectedProject) params.set("project", selectedProject);
       if (selectedClient) params.set("client", selectedClient);
       if (selectedMethod) params.set("method", selectedMethod);
@@ -71,9 +65,16 @@ export default function PaymentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedProject, selectedClient, selectedMethod, selectedType, startDate, endDate]);
+  }, [
+    search,
+    selectedProject,
+    selectedClient,
+    selectedMethod,
+    selectedType,
+    startDate,
+    endDate,
+  ]);
 
-  // Load projects and clients for filters
   useEffect(() => {
     async function loadFilterData() {
       try {
@@ -94,11 +95,10 @@ export default function PaymentsPage() {
   }, []);
 
   useEffect(() => {
-    fetchPayments();
-  }, [fetchPayments]);
+    getPayments();
+  }, [getPayments]);
 
-  // Delete payment handler
-  const handleDeleteConfirm = async () => {
+  async function handleDeleteConfirm() {
     if (!deleteTarget) return;
 
     try {
@@ -121,83 +121,97 @@ export default function PaymentsPage() {
     } finally {
       setIsDeleting(false);
     }
-  };
+  }
 
-  // Calculate total earnings in active filter
-  const totalCollectedPaise = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const totalCollectedPaise = payments.reduce(
+    (sum, p) => sum + (Number(p.amount) || 0),
+    0
+  );
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-cream-border">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-ivory-border">
         <div>
-          <h1 className="text-2xl font-bold text-textColor-primary tracking-tight">
-            Payments & Financial Ledger
+          <h1 className="font-heading text-2xl sm:text-[30px] font-bold text-plum tracking-tight">
+            Payments &amp; Ledger
           </h1>
-          <p className="text-xs text-textColor-secondary mt-1">
-            Track income, record advance and final settlements, verify balances, and download receipts.
+          <p className="text-xs sm:text-sm text-ink-muted mt-1">
+            Record advance, partial, and final settlements with instant receipt PDFs.
           </p>
         </div>
 
         <button
+          type="button"
           onClick={() => {
             setEditingPayment(null);
             setIsModalOpen(true);
           }}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-forest text-white hover:bg-forest-light transition-colors shadow-sm"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-plum text-white hover:bg-plum-light transition-colors shadow-sm"
         >
-          <Plus className="w-4 h-4 text-copper-light" />
+          <Plus className="w-4 h-4 text-clay" />
           <span>Record Payment</span>
         </button>
       </div>
 
       {/* Summary KPI Banner */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-4 bg-white rounded-xl border border-cream-border card-shadow">
-          <p className="text-xs font-semibold uppercase tracking-wider text-textColor-secondary mb-1">
-            Total Collected Revenue
+        <div className="p-4 bg-white rounded-xl border border-ivory-border card-shadow">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1">
+            Collected Revenue (Filtered)
           </p>
-          <p className="text-2xl font-bold text-sage-dark">
+          <p className="font-heading text-2xl font-bold text-sage">
             {formatINR(totalCollectedPaise)}
           </p>
-          <span className="text-[11px] text-textColor-secondary mt-1 block">
-            Across {payments.length} cleared transactions
+          <span className="text-[11px] text-ink-muted mt-1 block">
+            Across {payments.length} recorded transaction(s)
           </span>
         </div>
 
-        <div className="p-4 bg-white rounded-xl border border-cream-border card-shadow">
-          <p className="text-xs font-semibold uppercase tracking-wider text-textColor-secondary mb-1">
-            Total Projects With Payments
+        <div className="p-4 bg-white rounded-xl border border-ivory-border card-shadow">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1">
+            Projects With Payments
           </p>
-          <p className="text-2xl font-bold text-textColor-primary">
+          <p className="font-heading text-2xl font-bold text-ink">
             {new Set(payments.map((p) => p.project?._id || p.project)).size}
           </p>
-          <span className="text-[11px] text-textColor-secondary mt-1 block">
-            Active revenue streams
+          <span className="text-[11px] text-ink-muted mt-1 block">
+            Active revenue contracts
           </span>
         </div>
 
-        <div className="p-4 bg-white rounded-xl border border-cream-border card-shadow">
-          <p className="text-xs font-semibold uppercase tracking-wider text-textColor-secondary mb-1">
+        <div className="p-4 bg-white rounded-xl border border-ivory-border card-shadow">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1">
             Payment Methods Used
           </p>
-          <p className="text-2xl font-bold text-textColor-primary">
+          <p className="font-heading text-2xl font-bold text-ink">
             {new Set(payments.map((p) => p.paymentMethod)).size}
           </p>
-          <span className="text-[11px] text-textColor-secondary mt-1 block">
+          <span className="text-[11px] text-ink-muted mt-1 block">
             UPI, Bank Transfer, Cash, Card
           </span>
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <div className="bg-white p-4 rounded-xl border border-cream-border card-shadow space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          {/* Project Filter */}
+      {/* Search & Filter Bar */}
+      <div className="bg-white p-4 rounded-xl border border-ivory-border card-shadow space-y-3">
+        <div className="relative w-full">
+          <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder="Search payments by reference number, project, client, or notes..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-2 border-t border-ivory-border">
           <select
             value={selectedProject}
             onChange={(e) => setSelectedProject(e.target.value)}
-            className="px-2.5 py-1.5 text-xs rounded-lg border border-cream-border bg-cream/20 text-textColor-primary focus:outline-none focus:ring-1 focus:ring-forest"
+            aria-label="Filter by project"
+            className="px-2.5 py-2 text-xs rounded-lg border border-ivory-border bg-ivory/40 text-ink focus:outline-none focus:ring-2 focus:ring-plum/20"
           >
             <option value="">All Projects</option>
             {projects.map((p) => (
@@ -207,11 +221,11 @@ export default function PaymentsPage() {
             ))}
           </select>
 
-          {/* Client Filter */}
           <select
             value={selectedClient}
             onChange={(e) => setSelectedClient(e.target.value)}
-            className="px-2.5 py-1.5 text-xs rounded-lg border border-cream-border bg-cream/20 text-textColor-primary focus:outline-none focus:ring-1 focus:ring-forest"
+            aria-label="Filter by client"
+            className="px-2.5 py-2 text-xs rounded-lg border border-ivory-border bg-ivory/40 text-ink focus:outline-none focus:ring-2 focus:ring-plum/20"
           >
             <option value="">All Clients</option>
             {clients.map((c) => (
@@ -221,11 +235,11 @@ export default function PaymentsPage() {
             ))}
           </select>
 
-          {/* Payment Method */}
           <select
             value={selectedMethod}
             onChange={(e) => setSelectedMethod(e.target.value)}
-            className="px-2.5 py-1.5 text-xs rounded-lg border border-cream-border bg-cream/20 text-textColor-primary focus:outline-none focus:ring-1 focus:ring-forest"
+            aria-label="Filter by payment method"
+            className="px-2.5 py-2 text-xs rounded-lg border border-ivory-border bg-ivory/40 text-ink focus:outline-none focus:ring-2 focus:ring-plum/20"
           >
             <option value="">All Methods</option>
             <option value="UPI">UPI</option>
@@ -235,11 +249,11 @@ export default function PaymentsPage() {
             <option value="Other">Other</option>
           </select>
 
-          {/* Payment Type */}
           <select
             value={selectedType}
             onChange={(e) => setSelectedType(e.target.value)}
-            className="px-2.5 py-1.5 text-xs rounded-lg border border-cream-border bg-cream/20 text-textColor-primary focus:outline-none focus:ring-1 focus:ring-forest"
+            aria-label="Filter by payment type"
+            className="px-2.5 py-2 text-xs rounded-lg border border-ivory-border bg-ivory/40 text-ink focus:outline-none focus:ring-2 focus:ring-plum/20"
           >
             <option value="">All Types</option>
             <option value="Advance">Advance</option>
@@ -247,34 +261,32 @@ export default function PaymentsPage() {
             <option value="Final">Final</option>
           </select>
 
-          {/* Start Date */}
           <input
             type="date"
-            placeholder="From Date"
+            aria-label="Start date filter"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="px-2.5 py-1 text-xs rounded-lg border border-cream-border bg-cream/20 text-textColor-primary focus:outline-none focus:ring-1 focus:ring-forest"
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-ivory-border bg-ivory/40 text-ink focus:outline-none focus:ring-2 focus:ring-plum/20"
           />
 
-          {/* End Date */}
           <input
             type="date"
-            placeholder="To Date"
+            aria-label="End date filter"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            className="px-2.5 py-1 text-xs rounded-lg border border-cream-border bg-cream/20 text-textColor-primary focus:outline-none focus:ring-1 focus:ring-forest"
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-ivory-border bg-ivory/40 text-ink focus:outline-none focus:ring-2 focus:ring-plum/20"
           />
         </div>
       </div>
 
-      {/* Payments Table */}
+      {/* Table */}
       {loading ? (
-        <Loading message="Loading payment ledger from database..." />
+        <Loading message="Loading payment ledger..." />
       ) : payments.length === 0 ? (
         <EmptyState
           icon={CreditCard}
           title="No payments recorded"
-          description="Record your first advance or milestone payment to track earnings and generate PDF receipts."
+          description="Record your first payment to track earnings, update balances, and download receipts."
           actionText="Record Payment"
           onAction={() => {
             setEditingPayment(null);
@@ -282,13 +294,13 @@ export default function PaymentsPage() {
           }}
         />
       ) : (
-        <div className="bg-white rounded-xl border border-cream-border card-shadow overflow-hidden">
+        <div className="bg-white rounded-xl border border-ivory-border card-shadow overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-cream/60 border-b border-cream-border text-xs uppercase font-semibold text-textColor-secondary">
+                <tr className="bg-ivory border-b border-ivory-border text-xs uppercase font-semibold text-ink-muted">
                   <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Project & Client</th>
+                  <th className="py-3 px-4">Project &amp; Client</th>
                   <th className="py-3 px-4">Amount</th>
                   <th className="py-3 px-4">Type</th>
                   <th className="py-3 px-4">Method</th>
@@ -297,82 +309,74 @@ export default function PaymentsPage() {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-cream-border/60">
+              <tbody className="divide-y divide-ivory-border">
                 {payments.map((pmt) => (
-                  <tr key={pmt._id} className="hover:bg-cream/20 transition-colors">
-                    {/* Date */}
-                    <td className="py-3.5 px-4 text-xs text-textColor-secondary whitespace-nowrap">
+                  <tr key={pmt._id} className="hover:bg-ivory-hover/60 transition-colors">
+                    <td className="py-3.5 px-4 text-xs text-ink-muted whitespace-nowrap">
                       {formatDate(pmt.paymentDate)}
                     </td>
 
-                    {/* Project & Client */}
                     <td className="py-3.5 px-4">
                       <div>
-                        <p className="font-semibold text-textColor-primary">
+                        <p className="font-semibold text-ink">
                           {pmt.project?.title || "Project"}
                         </p>
-                        <p className="text-xs text-textColor-secondary">
+                        <p className="text-xs text-ink-muted">
                           {pmt.project?.client?.fullName || "Client"}
                         </p>
                       </div>
                     </td>
 
-                    {/* Amount */}
-                    <td className="py-3.5 px-4 font-bold text-sage-dark whitespace-nowrap">
+                    <td className="py-3.5 px-4 font-bold text-sage whitespace-nowrap">
                       {formatINR(pmt.amount)}
                     </td>
 
-                    {/* Type */}
                     <td className="py-3.5 px-4 text-xs">
-                      <span className="px-2 py-0.5 rounded-full bg-cream-dark font-medium border border-cream-border">
+                      <span className="px-2 py-0.5 rounded-full bg-ivory font-medium border border-ivory-border">
                         {pmt.paymentType}
                       </span>
                     </td>
 
-                    {/* Method */}
-                    <td className="py-3.5 px-4 text-xs text-textColor-primary font-medium">
+                    <td className="py-3.5 px-4 text-xs text-ink font-medium">
                       {pmt.paymentMethod}
                     </td>
 
-                    {/* Reference */}
-                    <td className="py-3.5 px-4 text-xs font-mono text-textColor-secondary">
+                    <td className="py-3.5 px-4 text-xs font-mono text-ink-muted">
                       {pmt.referenceNumber || "-"}
                     </td>
 
-                    {/* Notes */}
-                    <td className="py-3.5 px-4 text-xs text-textColor-secondary max-w-xs truncate">
+                    <td className="py-3.5 px-4 text-xs text-ink-muted max-w-xs truncate">
                       {pmt.notes || "-"}
                     </td>
 
-                    {/* Actions */}
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1">
-                        {/* Download PDF Receipt */}
                         <button
+                          type="button"
                           onClick={() => generatePaymentReceiptPDF(pmt)}
                           title="Download PDF Receipt"
-                          className="p-1.5 rounded text-forest hover:bg-forest/10 transition-colors"
+                          className="p-1.5 rounded-lg text-plum hover:bg-plum/10 transition-colors"
                         >
-                          <Download className="w-3.5 h-3.5 text-forest" />
+                          <Download className="w-3.5 h-3.5" />
                         </button>
 
-                        {/* Edit */}
                         <button
+                          type="button"
                           onClick={() => {
                             setEditingPayment(pmt);
                             setIsModalOpen(true);
                           }}
                           title="Edit Payment"
-                          className="p-1 rounded text-textColor-secondary hover:text-textColor-primary hover:bg-cream-dark"
+                          className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-ivory-hover"
                         >
                           <Edit className="w-3.5 h-3.5" />
                         </button>
 
-                        {/* Delete */}
                         <button
+                          type="button"
                           onClick={() => setDeleteTarget(pmt)}
                           title="Delete Payment"
-                          className="p-1 rounded text-terracotta hover:bg-terracotta-light"
+                          className="p-1.5 rounded-lg text-crimson hover:bg-crimson-light"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -386,24 +390,22 @@ export default function PaymentsPage() {
         </div>
       )}
 
-      {/* Payment Form Modal */}
       <PaymentForm
         isOpen={isModalOpen}
         onClose={() => {
           setIsModalOpen(false);
           setEditingPayment(null);
         }}
-        onSuccess={fetchPayments}
+        onSuccess={getPayments}
         initialData={editingPayment}
       />
 
-      {/* Delete Confirmation Modal */}
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
         title="Delete Payment Record?"
         message={`Are you sure you want to delete this payment of ${formatINR(
           deleteTarget?.amount || 0
-        )}? The project's outstanding balance will be restored accordingly.`}
+        )}? The project's outstanding balance will recalculate automatically.`}
         confirmText="Confirm Delete"
         isLoading={isDeleting}
         onConfirm={handleDeleteConfirm}
