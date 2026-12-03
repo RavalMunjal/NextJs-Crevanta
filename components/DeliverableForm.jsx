@@ -2,17 +2,8 @@
 
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
-import {
-  Save,
-  X,
-  FileCheck,
-  Briefcase,
-  Calendar,
-  Link as LinkIcon,
-  FileText,
-  AlertCircle,
-} from "lucide-react";
-import { formatDateForInput } from "@/lib/utils";
+import { Save, X, FileCheck, Briefcase, Link as LinkIcon } from "lucide-react";
+import { formatDateForInput, isValidHttpUrl } from "@/lib/utils";
 
 export default function DeliverableForm({
   isOpen,
@@ -73,15 +64,15 @@ export default function DeliverableForm({
 
   if (!isOpen) return null;
 
-  const handleChange = (e) => {
+  function handleChange(e) {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: "" }));
     }
-  };
+  }
 
-  const validate = () => {
+  function validateForm() {
     const newErrors = {};
     if (!formData.title.trim()) {
       newErrors.title = "Deliverable title is required";
@@ -89,19 +80,18 @@ export default function DeliverableForm({
     if (!formData.project) {
       newErrors.project = "Please select an associated project";
     }
-    if (formData.fileUrl && formData.fileUrl.trim()) {
-      const urlPattern = /^https?:\/\/.+/i;
-      if (!urlPattern.test(formData.fileUrl.trim())) {
-        newErrors.fileUrl = "URL must start with http:// or https://";
-      }
+    if (formData.fileUrl && !isValidHttpUrl(formData.fileUrl)) {
+      newErrors.fileUrl = "URL must start with http:// or https://";
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  };
+  }
 
-  const handleSubmit = async (e) => {
+  async function handleSubmit(e) {
     e.preventDefault();
-    if (!validate()) {
+    if (loading) return;
+
+    if (!validateForm()) {
       toast.error("Please fill in the deliverable fields correctly");
       return;
     }
@@ -133,51 +123,56 @@ export default function DeliverableForm({
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn">
-      <div className="relative w-full max-w-lg bg-white rounded-xl shadow-2xl border border-cream-border p-6 overflow-hidden">
-        {/* Close Button */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+      <div className="relative w-full max-w-lg bg-white rounded-xl shadow-2xl border border-ivory-border p-6 overflow-y-auto max-h-[92vh]">
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-textColor-secondary hover:text-textColor-primary hover:bg-cream-dark transition-colors"
+          aria-label="Close deliverable form"
+          className="absolute top-4 right-4 p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-ivory-hover transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
 
-        {/* Modal Title */}
-        <div className="flex items-center gap-2.5 mb-5 pb-3 border-b border-cream-border">
-          <div className="p-2 rounded-lg bg-forest/10 text-forest">
+        <div className="flex items-center gap-2.5 mb-5 pb-3 border-b border-ivory-border">
+          <div className="p-2 rounded-lg bg-plum/10 text-plum">
             <FileCheck className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-textColor-primary">
-              {isEdit ? "Edit Deliverable" : "Add Deliverable Requirement"}
+            <h3 className="font-heading text-lg font-bold text-plum">
+              {isEdit ? "Edit Deliverable" : "Add Deliverable"}
             </h3>
-            <p className="text-xs text-textColor-secondary">
-              Track client deliverables, external review links, and approvals.
+            <p className="text-xs text-ink-muted">
+              Track project deliverables, external asset links, and client approvals.
             </p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Associated Project */}
+          {/* Project */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1">
-              Project <span className="text-terracotta">*</span>
+            <label
+              htmlFor="deliverable-project"
+              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
+            >
+              Project <span className="text-crimson">*</span>
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-textColor-secondary">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
                 <Briefcase className="w-4 h-4" />
               </div>
               <select
+                id="deliverable-project"
                 name="project"
+                required
                 value={formData.project}
                 onChange={handleChange}
                 disabled={loadingProjects || Boolean(preselectedProjectId && !isEdit)}
-                className={`w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest ${
-                  errors.project ? "border-terracotta" : "border-cream-border"
+                className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 ${
+                  errors.project ? "border-crimson" : "border-ivory-border"
                 }`}
               >
                 <option value="">-- Select Project --</option>
@@ -188,51 +183,64 @@ export default function DeliverableForm({
                 ))}
               </select>
             </div>
-            {errors.project && <p className="text-xs text-terracotta mt-1">{errors.project}</p>}
+            {errors.project && <p className="text-xs text-crimson mt-1">{errors.project}</p>}
           </div>
 
           {/* Title */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1">
-              Deliverable Title <span className="text-terracotta">*</span>
+            <label
+              htmlFor="deliverable-title"
+              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
+            >
+              Deliverable Title <span className="text-crimson">*</span>
             </label>
             <input
+              id="deliverable-title"
               type="text"
               name="title"
+              required
               value={formData.title}
               onChange={handleChange}
               placeholder="e.g. Final Production UI Assets & Source Code"
-              className={`w-full px-3 py-2 text-sm rounded-lg border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest ${
-                errors.title ? "border-terracotta" : "border-cream-border"
+              className={`w-full px-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 ${
+                errors.title ? "border-crimson" : "border-ivory-border"
               }`}
             />
-            {errors.title && <p className="text-xs text-terracotta mt-1">{errors.title}</p>}
+            {errors.title && <p className="text-xs text-crimson mt-1">{errors.title}</p>}
           </div>
 
-          {/* Due Date & Status Grid */}
-          <div className="grid grid-cols-2 gap-3">
+          {/* Due Date & Status */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1">
+              <label
+                htmlFor="deliverable-dueDate"
+                className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
+              >
                 Due Date
               </label>
               <input
+                id="deliverable-dueDate"
                 type="date"
                 name="dueDate"
                 value={formData.dueDate}
                 onChange={handleChange}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-cream-border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest"
+                className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1">
+              <label
+                htmlFor="deliverable-status"
+                className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
+              >
                 Status
               </label>
               <select
+                id="deliverable-status"
                 name="status"
                 value={formData.status}
                 onChange={handleChange}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-cream-border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest"
+                className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20"
               >
                 <option value="Pending">Pending</option>
                 <option value="Submitted">Submitted</option>
@@ -242,80 +250,92 @@ export default function DeliverableForm({
             </div>
           </div>
 
-          {/* Attachment Link / File URL */}
+          {/* Attachment URL */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1">
-              Attachment or External Link (Google Drive, Figma, GitHub)
+            <label
+              htmlFor="deliverable-fileUrl"
+              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
+            >
+              Attachment Link (Google Drive, Figma, GitHub)
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-textColor-secondary">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
                 <LinkIcon className="w-4 h-4" />
               </div>
               <input
+                id="deliverable-fileUrl"
                 type="url"
                 name="fileUrl"
                 value={formData.fileUrl}
                 onChange={handleChange}
                 placeholder="https://drive.google.com/..."
-                className={`w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest ${
-                  errors.fileUrl ? "border-terracotta" : "border-cream-border"
+                className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 ${
+                  errors.fileUrl ? "border-crimson" : "border-ivory-border"
                 }`}
               />
             </div>
-            {errors.fileUrl && <p className="text-xs text-terracotta mt-1">{errors.fileUrl}</p>}
+            {errors.fileUrl && <p className="text-xs text-crimson mt-1">{errors.fileUrl}</p>}
           </div>
 
           {/* Description */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1">
-              Deliverable Description
+            <label
+              htmlFor="deliverable-description"
+              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
+            >
+              Description
             </label>
             <textarea
+              id="deliverable-description"
               name="description"
               rows={2}
               value={formData.description}
               onChange={handleChange}
               placeholder="Scope, specifications, or format notes..."
-              className="w-full px-3 py-2 text-sm rounded-lg border border-cream-border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest"
+              className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20"
             />
           </div>
 
-          {/* Revision Notes if in revision status */}
+          {/* Revision Notes */}
           {formData.status === "Revision Required" && (
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-terracotta mb-1">
-                Revision Notes / Feedback
+              <label
+                htmlFor="deliverable-revisionNotes"
+                className="block text-xs font-semibold uppercase tracking-wider text-crimson mb-1"
+              >
+                Revision Notes &amp; Feedback
               </label>
               <textarea
+                id="deliverable-revisionNotes"
                 name="revisionNotes"
                 rows={2}
                 value={formData.revisionNotes}
                 onChange={handleChange}
                 placeholder="Client feedback, requested modifications..."
-                className="w-full px-3 py-2 text-sm rounded-lg border border-terracotta/50 bg-terracotta-light/20 focus:outline-none focus:ring-1 focus:ring-terracotta"
+                className="w-full px-3 py-2.5 text-sm rounded-lg border border-crimson/50 bg-crimson-light/30 focus:outline-none focus:ring-2 focus:ring-crimson/20"
               />
             </div>
           )}
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-cream-border">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-ivory-border">
             <button
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="px-4 py-2 text-sm font-medium rounded-lg border border-cream-border text-textColor-secondary hover:bg-cream-dark transition-colors"
+              className="px-4 py-2 text-sm font-medium rounded-lg border border-ivory-border text-ink hover:bg-ivory-hover transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-forest text-white hover:bg-forest-light transition-colors shadow-sm"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-plum text-white hover:bg-plum-light transition-colors shadow-sm disabled:opacity-70"
             >
               {loading && (
                 <div className="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" />
               )}
-              <Save className="w-4 h-4 text-copper-light" />
+              <Save className="w-4 h-4 text-clay" />
               <span>{isEdit ? "Update Deliverable" : "Save Deliverable"}</span>
             </button>
           </div>

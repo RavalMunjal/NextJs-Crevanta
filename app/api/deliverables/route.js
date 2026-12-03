@@ -1,16 +1,18 @@
 import connectToDatabase from "@/lib/mongodb";
 import Deliverable from "@/models/Deliverable";
 import Project from "@/models/Project";
-import { jsonResponse } from "@/lib/utils";
+import { jsonResponse, isValidHttpUrl } from "@/lib/utils";
 import { logActivity } from "@/lib/activity";
 import mongoose from "mongoose";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const ALLOWED_STATUSES = ["Pending", "Submitted", "Approved", "Revision Required"];
+
 /**
  * GET /api/deliverables
- * List deliverables with project and status filters
+ * List deliverables with search, project, and status filters
  */
 export async function GET(request) {
   try {
@@ -27,7 +29,7 @@ export async function GET(request) {
       query.project = projectId;
     }
 
-    if (status) {
+    if (status && ALLOWED_STATUSES.includes(status)) {
       query.status = status;
     }
 
@@ -60,7 +62,6 @@ export async function POST(request) {
     const body = await request.json();
     const { project, title, description, dueDate, fileUrl, status, revisionNotes } = body;
 
-    // Validation
     if (!title || !title.trim()) {
       return jsonResponse(false, "Deliverable title is required", null, 400);
     }
@@ -74,18 +75,19 @@ export async function POST(request) {
       return jsonResponse(false, "Selected project does not exist", null, 404);
     }
 
-    if (fileUrl && fileUrl.trim()) {
-      const urlPattern = /^https?:\/\/.+/i;
-      if (!urlPattern.test(fileUrl.trim())) {
-        return jsonResponse(false, "Attachment URL must start with http:// or https://", null, 400);
-      }
+    if (!isValidHttpUrl(fileUrl)) {
+      return jsonResponse(false, "Attachment URL must start with http:// or https://", null, 400);
     }
 
     const initialStatus = status || "Pending";
+    if (!ALLOWED_STATUSES.includes(initialStatus)) {
+      return jsonResponse(false, "Invalid deliverable status", null, 400);
+    }
+
     const historyItem = {
       status: initialStatus,
       date: new Date(),
-      notes: "Deliverable item created",
+      notes: initialStatus === "Submitted" ? "Created and submitted deliverable" : "Deliverable created",
     };
 
     const newDeliverable = await Deliverable.create({
@@ -93,6 +95,7 @@ export async function POST(request) {
       title: title.trim(),
       description: (description || "").trim(),
       dueDate: dueDate ? new Date(dueDate) : null,
+      submissionDate: initialStatus === "Submitted" ? new Date() : null,
       fileUrl: (fileUrl || "").trim(),
       status: initialStatus,
       revisionNotes: (revisionNotes || "").trim(),
@@ -101,7 +104,6 @@ export async function POST(request) {
 
     await newDeliverable.populate("project", "title client");
 
-    // Log Activity
     await logActivity({
       project,
       title: "Deliverable Created",
