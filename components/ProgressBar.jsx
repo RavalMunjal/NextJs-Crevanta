@@ -3,34 +3,34 @@ export default function ProgressBar({
   showLabel = true,
   size = "md",
 }) {
-  // Ensure progress is clamped between 0 and 100
+  // Clamp progress safely between 0 and 100
   const clampedProgress = Math.min(100, Math.max(0, Math.round(progress)));
 
-  // Height sizing
-  const heightClass = size === "sm" ? "h-1.5" : size === "lg" ? "h-3" : "h-2";
+  let heightClass = "h-2";
+  if (size === "sm") heightClass = "h-1.5";
+  if (size === "lg") heightClass = "h-3";
 
-  // Dynamic color depending on completion
-  const barColor =
-    clampedProgress === 100
-      ? "bg-sage-dark"
-      : clampedProgress > 60
-      ? "bg-sage"
-      : clampedProgress > 25
-      ? "bg-copper"
-      : "bg-terracotta";
+  let barColor = "bg-crimson";
+  if (clampedProgress === 100) {
+    barColor = "bg-sage";
+  } else if (clampedProgress > 60) {
+    barColor = "bg-plum";
+  } else if (clampedProgress > 25) {
+    barColor = "bg-clay";
+  }
 
   return (
     <div className="w-full">
       {showLabel && (
-        <div className="flex justify-between items-center mb-1 text-xs font-medium text-textColor-secondary">
+        <div className="flex justify-between items-center mb-1 text-xs font-medium text-ink-muted">
           <span>Progress</span>
-          <span className="font-semibold text-textColor-primary">{clampedProgress}%</span>
+          <span className="font-mono font-semibold text-ink">{clampedProgress}%</span>
         </div>
       )}
 
-      <div className={`w-full bg-cream-border rounded-full overflow-hidden ${heightClass}`}>
+      <div className={`w-full bg-ivory-border rounded-full overflow-hidden ${heightClass}`}>
         <div
-          className={`${barColor} ${heightClass} rounded-full transition-all duration-500 ease-out`}
+          className={`${barColor} ${heightClass} rounded-full transition-all duration-300 ease-out`}
           style={{ width: `${clampedProgress}%` }}
         />
       </div>

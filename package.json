@@ -1,9 +1,9 @@
 {
-  "name": "freelance-flow",
-  "version": "1.0.0",
+  "name": "crevanta",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "FreelanceFlow — Freelance Project & Client Management System",
+  "description": "CREVANTA — Freelance Project & Client Management Platform (Create. Manage. Grow.)",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

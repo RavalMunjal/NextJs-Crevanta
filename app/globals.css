@@ -3,57 +3,65 @@
 @tailwind utilities;
 
 :root {
-  /* FreelanceFlow Forest Green + Warm Cream + Copper Gold Palette */
-  --primary-forest: #173D32;
-  --primary-forest-dark: #0F2821;
-  --secondary-sage: #477960;
-  --secondary-sage-light: #E6EEE1;
-  --accent-copper: #C58B55;
-  --accent-copper-light: #DFAB7B;
-  --bg-cream: #F7F5EF;
-  --card-bg: #FFFFFF;
-  --text-primary: #24332D;
-  --text-secondary: #737B72;
-  --border-cream: #E4E1D9;
-  --success-bg: #E6EEE1;
-  --success-text: #356451;
-  --warning-color: #B77932;
-  --warning-bg: #FDF5EA;
-  --terracotta-red: #B95449;
-  --terracotta-bg: #FCEEED;
+  /* CREVANTA — Modern Creative Workspace Color System */
+  --color-primary: #302735;
+  --color-primary-light: #43374A;
+  --color-secondary: #826C7B;
+  --color-accent: #CE755D;
+  --color-background: #FAF6F0;
+  --color-card: #FFFFFF;
+  --color-text: #292631;
+  --color-text-muted: #77717A;
+  --color-border: #E9E2DC;
+  --color-hover: #F2EBE5;
+  --color-success: #557D65;
+  --color-success-bg: #EAF2EB;
+  --color-warning: #C18D40;
+  --color-warning-bg: #FFF3DC;
+  --color-error: #BA5559;
+  --color-error-bg: #FAEAEA;
 }
 
 body {
-  color: var(--text-primary);
-  background-color: var(--bg-cream);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
   min-height: 100vh;
+  overflow-x: hidden;
 }
 
-/* Custom scrollbars for dashboard and tables */
+h1, h2, h3, .font-heading {
+  font-family: var(--font-sora), sans-serif;
+}
+
+code, pre, .font-mono {
+  font-family: var(--font-plex-mono), monospace;
+}
+
+/* Clean custom scrollbar matching Warm Ivory & Dusty Mauve */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #F7F5EF;
+  background: #FAF6F0;
 }
 ::-webkit-scrollbar-thumb {
-  background: #C7D8C0;
+  background: #D5CBD2;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #477960;
+  background: #826C7B;
 }
 
-/* Base button animations and card shadows */
+/* Subtle editorial card styling */
 .card-shadow {
-  box-shadow: 0 1px 3px 0 rgba(23, 61, 50, 0.05), 0 1px 2px 0 rgba(23, 61, 50, 0.03);
+  box-shadow: 0 1px 3px 0 rgba(48, 39, 53, 0.05), 0 1px 2px 0 rgba(48, 39, 53, 0.03);
 }
 
 .card-hover {
-  transition: all 0.2s ease-in-out;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 .card-hover:hover {
-  box-shadow: 0 4px 12px 0 rgba(23, 61, 50, 0.08);
+  box-shadow: 0 6px 16px -2px rgba(48, 39, 53, 0.08);
 }

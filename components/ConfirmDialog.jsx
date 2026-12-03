@@ -16,44 +16,41 @@ export default function ConfirmDialog({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn">
-      <div className="relative w-full max-w-md bg-white rounded-xl shadow-xl border border-cream-border p-6 overflow-hidden">
-        {/* Close Button */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+      <div className="relative w-full max-w-md bg-white rounded-xl shadow-xl border border-ivory-border p-6 overflow-hidden">
         <button
+          type="button"
           onClick={onCancel}
           disabled={isLoading}
-          className="absolute top-4 right-4 p-1 rounded-md text-textColor-secondary hover:text-textColor-primary hover:bg-cream-dark transition-colors"
+          aria-label="Close modal"
+          className="absolute top-4 right-4 p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-ivory-hover transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
 
-        {/* Modal Header */}
         <div className="flex items-start gap-4 mb-4">
           <div
             className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
-              isDanger
-                ? "bg-terracotta-light text-terracotta"
-                : "bg-warning-light text-warning"
+              isDanger ? "bg-crimson-light text-crimson" : "bg-gold-light text-gold"
             }`}
           >
             <AlertTriangle className="w-5 h-5" />
           </div>
 
           <div>
-            <h3 className="text-lg font-bold text-textColor-primary">{title}</h3>
-            <p className="text-sm text-textColor-secondary mt-1 leading-relaxed">
+            <h3 className="font-heading text-lg font-bold text-ink">{title}</h3>
+            <p className="text-sm text-ink-muted mt-1 leading-relaxed">
               {message}
             </p>
           </div>
         </div>
 
-        {/* Modal Actions */}
         <div className="flex justify-end gap-3 mt-6">
           <button
             type="button"
             onClick={onCancel}
             disabled={isLoading}
-            className="px-4 py-2 text-sm font-medium rounded-lg border border-cream-border text-textColor-primary bg-white hover:bg-cream-dark transition-colors"
+            className="px-4 py-2 text-sm font-medium rounded-lg border border-ivory-border text-ink bg-white hover:bg-ivory-hover transition-colors"
           >
             {cancelText}
           </button>
@@ -64,8 +61,8 @@ export default function ConfirmDialog({
             disabled={isLoading}
             className={`px-4 py-2 text-sm font-medium rounded-lg text-white transition-colors flex items-center gap-2 ${
               isDanger
-                ? "bg-terracotta hover:bg-terracotta-dark"
-                : "bg-forest hover:bg-forest-light"
+                ? "bg-crimson hover:opacity-90"
+                : "bg-plum hover:bg-plum-light"
             } ${isLoading ? "opacity-75 cursor-not-allowed" : ""}`}
           >
             {isLoading && (

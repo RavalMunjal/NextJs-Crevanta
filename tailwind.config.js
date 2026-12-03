@@ -7,52 +7,51 @@ module.exports = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ["var(--font-jakarta)", "sans-serif"],
+        heading: ["var(--font-sora)", "sans-serif"],
+        mono: ["var(--font-plex-mono)", "monospace"],
+      },
       colors: {
-        // Forest Green Palette
-        forest: {
-          DEFAULT: "#173D32",
-          dark: "#0F2821",
-          light: "#215344",
-          hover: "#1E4B3E",
+        // CREVANTA — Modern Creative Workspace Palette
+        plum: {
+          DEFAULT: "#302735",
+          dark: "#231C27",
+          light: "#43374A",
         },
-        // Sage Green
+        mauve: {
+          DEFAULT: "#826C7B",
+          light: "#EAE4E8",
+          dark: "#685562",
+        },
+        clay: {
+          DEFAULT: "#CE755D",
+          light: "#F6E3DD",
+          dark: "#B5614A",
+        },
+        ivory: {
+          DEFAULT: "#FAF6F0",
+          hover: "#F2EBE5",
+          border: "#E9E2DC",
+        },
+        ink: {
+          DEFAULT: "#292631",
+          muted: "#77717A",
+        },
         sage: {
-          DEFAULT: "#477960",
-          light: "#E6EEE1",
-          dark: "#356451",
-          border: "#C7D8C0",
+          DEFAULT: "#557D65",
+          light: "#EAF2EB",
+          border: "#C9DEC9",
         },
-        // Accent Copper Gold
-        copper: {
-          DEFAULT: "#C58B55",
-          light: "#DFAB7B",
-          dark: "#A56E3C",
-          hover: "#B87F4C",
+        gold: {
+          DEFAULT: "#C18D40",
+          light: "#FFF3DC",
+          border: "#F0D9AA",
         },
-        // Warm Cream Backgrounds
-        cream: {
-          DEFAULT: "#F7F5EF",
-          card: "#FFFFFF",
-          sidebar: "#173D32",
-          dark: "#EFECE2",
-          border: "#E4E1D9",
-        },
-        // Text Colors
-        textColor: {
-          primary: "#24332D",
-          secondary: "#737B72",
-          muted: "#969E95",
-        },
-        // Status & Alerts
-        warning: {
-          DEFAULT: "#B77932",
-          light: "#FDF5EA",
-          dark: "#8F5C22",
-        },
-        terracotta: {
-          DEFAULT: "#B95449",
-          light: "#FCEEED",
-          dark: "#963F36",
+        crimson: {
+          DEFAULT: "#BA5559",
+          light: "#FAEAEA",
+          border: "#EBCACA",
         },
       },
     },
