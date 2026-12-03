@@ -1,15 +1,17 @@
 import connectToDatabase from "@/lib/mongodb";
 import Client from "@/models/Client";
-import { jsonResponse } from "@/lib/utils";
+import Project from "@/models/Project";
+import Payment from "@/models/Payment";
+import { jsonResponse, isValidEmail, isValidPhone } from "@/lib/utils";
 import { logActivity } from "@/lib/activity";
+import { calculateBalance } from "@/lib/calculations";
 
-// Force Node.js runtime and dynamic handling
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/clients
- * Fetch all clients with optional search filter
+ * Fetch all clients with optional search, filter, and per-client billing summary
  */
 export async function GET(request) {
   try {
@@ -17,6 +19,7 @@ export async function GET(request) {
 
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search") || "";
+    const filter = searchParams.get("filter") || "all";
 
     const query = {};
     if (search.trim()) {
@@ -27,9 +30,51 @@ export async function GET(request) {
       ];
     }
 
-    const clients = await Client.find(query).sort({ createdAt: -1 });
+    if (filter === "company") {
+      query.company = { $ne: "" };
+    } else if (filter === "individual") {
+      query.company = "";
+    }
 
-    return jsonResponse(true, "Clients fetched successfully", clients);
+    const [clients, projects, payments] = await Promise.all([
+      Client.find(query).sort({ createdAt: -1 }).lean(),
+      Project.find().select("client agreedAmount status").lean(),
+      Payment.find().select("project amount").lean(),
+    ]);
+
+    // Attach per-client project and financial summary
+    let enrichedClients = clients.map((client) => {
+      const clientId = client._id.toString();
+      const clientProjects = projects.filter(
+        (p) => p.client && p.client.toString() === clientId
+      );
+      const clientProjectIds = new Set(clientProjects.map((p) => p._id.toString()));
+      const clientPayments = payments.filter(
+        (pmt) => pmt.project && clientProjectIds.has(pmt.project.toString())
+      );
+
+      const totalAgreed = clientProjects.reduce(
+        (sum, p) => sum + (Number(p.agreedAmount) || 0),
+        0
+      );
+      const summary = calculateBalance(totalAgreed, clientPayments);
+
+      return {
+        ...client,
+        projectCount: clientProjects.length,
+        totalAgreedPaise: summary.agreedAmount,
+        totalPaidPaise: summary.totalPaid,
+        outstandingPaise: summary.outstanding,
+      };
+    });
+
+    if (filter === "withProjects") {
+      enrichedClients = enrichedClients.filter((c) => c.projectCount > 0);
+    } else if (filter === "withOutstanding") {
+      enrichedClients = enrichedClients.filter((c) => c.outstandingPaise > 0);
+    }
+
+    return jsonResponse(true, "Clients fetched successfully", enrichedClients);
   } catch (error) {
     console.error("GET /api/clients error:", error);
     return jsonResponse(false, error.message || "Failed to fetch clients", null, 500);
@@ -47,22 +92,18 @@ export async function POST(request) {
     const body = await request.json();
     const { fullName, email, phone, company, address, notes } = body;
 
-    // Basic Validation
     if (!fullName || !fullName.trim()) {
       return jsonResponse(false, "Full name is required", null, 400);
     }
 
-    if (!email || !email.trim()) {
-      return jsonResponse(false, "Email is required", null, 400);
-    }
-
-    // Basic email format check
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email.trim())) {
+    if (!isValidEmail(email)) {
       return jsonResponse(false, "Please provide a valid email address", null, 400);
     }
 
-    // Create client
+    if (!isValidPhone(phone)) {
+      return jsonResponse(false, "Phone number must contain 7 to 15 digits", null, 400);
+    }
+
     const newClient = await Client.create({
       fullName: fullName.trim(),
       email: email.trim().toLowerCase(),
@@ -72,9 +113,8 @@ export async function POST(request) {
       notes: (notes || "").trim(),
     });
 
-    // Log Activity
     await logActivity({
-      title: "Client Added",
+      title: "Client Created",
       description: `Added client "${newClient.fullName}" (${newClient.company || "Individual"})`,
       type: "CLIENT_CREATED",
     });

@@ -2,15 +2,16 @@ import connectToDatabase from "@/lib/mongodb";
 import Client from "@/models/Client";
 import Project from "@/models/Project";
 import Payment from "@/models/Payment";
-import { jsonResponse } from "@/lib/utils";
-import { calculatePaymentSummary } from "@/lib/calculations";
+import { jsonResponse, isValidEmail, isValidPhone } from "@/lib/utils";
+import { calculateBalance } from "@/lib/calculations";
+import { logActivity } from "@/lib/activity";
 import mongoose from "mongoose";
 
 export const runtime = "nodejs";
 
 /**
  * GET /api/clients/[id]
- * Fetch client details, associated projects, and financial summary
+ * Fetch client details, associated projects, payment history, and financial summary
  */
 export async function GET(request, { params }) {
   try {
@@ -27,22 +28,23 @@ export async function GET(request, { params }) {
       return jsonResponse(false, "Client not found", null, 404);
     }
 
-    // Find all projects belonging to this client
     const projects = await Project.find({ client: id }).sort({ createdAt: -1 });
-
-    // Fetch payments for all projects belonging to this client
     const projectIds = projects.map((p) => p._id);
+
     const payments = await Payment.find({ project: { $in: projectIds } })
-      .populate("project", "title")
+      .populate({
+        path: "project",
+        select: "title agreedAmount status client",
+        populate: { path: "client", select: "fullName company email" },
+      })
       .sort({ paymentDate: -1 });
 
-    // Calculate total agreed amount and total paid across all projects
-    let totalAgreed = 0;
-    projects.forEach((p) => {
-      totalAgreed += Number(p.agreedAmount) || 0;
-    });
+    const totalAgreed = projects.reduce(
+      (sum, p) => sum + (Number(p.agreedAmount) || 0),
+      0
+    );
 
-    const summary = calculatePaymentSummary(totalAgreed, payments);
+    const summary = calculateBalance(totalAgreed, payments);
 
     return jsonResponse(true, "Client details fetched successfully", {
       client,
@@ -64,7 +66,7 @@ export async function GET(request, { params }) {
 
 /**
  * PATCH /api/clients/[id]
- * Update an existing client
+ * Update an existing client profile and record update activity
  */
 export async function PATCH(request, { params }) {
   try {
@@ -79,18 +81,19 @@ export async function PATCH(request, { params }) {
     const body = await request.json();
     const { fullName, email, phone, company, address, notes } = body;
 
-    // Validation
     if (fullName !== undefined && !fullName.trim()) {
       return jsonResponse(false, "Full name cannot be empty", null, 400);
     }
 
-    if (email !== undefined) {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email.trim())) {
-        return jsonResponse(false, "Please provide a valid email address", null, 400);
-      }
+    if (email !== undefined && !isValidEmail(email)) {
+      return jsonResponse(false, "Please provide a valid email address", null, 400);
     }
 
+    if (phone !== undefined && !isValidPhone(phone)) {
+      return jsonResponse(false, "Phone number must contain 7 to 15 digits", null, 400);
+    }
+
+    // Whitelist only expected fields
     const updateData = {};
     if (fullName !== undefined) updateData.fullName = fullName.trim();
     if (email !== undefined) updateData.email = email.trim().toLowerCase();
@@ -108,6 +111,12 @@ export async function PATCH(request, { params }) {
       return jsonResponse(false, "Client not found", null, 404);
     }
 
+    await logActivity({
+      title: "Client Updated",
+      description: `Updated client profile for "${updatedClient.fullName}"`,
+      type: "CLIENT_UPDATED",
+    });
+
     return jsonResponse(true, "Client updated successfully", updatedClient);
   } catch (error) {
     console.error("PATCH /api/clients/[id] error:", error);
@@ -117,7 +126,7 @@ export async function PATCH(request, { params }) {
 
 /**
  * DELETE /api/clients/[id]
- * Safe deletion: check if client has associated projects
+ * Safe deletion: prevent deleting clients with associated projects or financial records
  */
 export async function DELETE(request, { params }) {
   try {
@@ -129,14 +138,13 @@ export async function DELETE(request, { params }) {
 
     await connectToDatabase();
 
-    // Check for dependent projects
     const projectCount = await Project.countDocuments({ client: id });
     if (projectCount > 0) {
       return jsonResponse(
         false,
-        `Cannot delete client. This client is associated with ${projectCount} project(s). Delete or reassign those projects first.`,
+        `Cannot delete client. This client has ${projectCount} associated project(s). Resolve or delete those projects first.`,
         null,
-        400
+        409
       );
     }
 

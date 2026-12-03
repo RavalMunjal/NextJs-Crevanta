@@ -1,7 +1,7 @@
 import ClientForm from "@/components/ClientForm";
 
 export const metadata = {
-  title: "Add New Client — FreelanceFlow",
+  title: "Add New Client — CREVANTA",
 };
 
 export default function NewClientPage() {
