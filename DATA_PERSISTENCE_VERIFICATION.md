@@ -39,7 +39,8 @@ This report verifies that **CREVANTA** operates strictly using real MongoDB reco
   - **Payments (3)**: Advance Rs. 5,000, Advance Rs. 5,000, Final Rs. 10,000
   - **Activities (5)**: 5 seeded event logs
 - **Manually Created Records Found**: `0`
-- **Database Safety Compliance**: Existing records were backed up (`mongodb-backup-2026-12-03.json` in scratch directory) and **not deleted** pending explicit user approval.
+- **Database Safety Compliance**: Existing records were backed up ([mongodb-backup-2026-12-03.json](file:///c:/Users/kanda/.gemini/antigravity/brain/b84c2ed9-3889-4ed3-9aaa-9c49549829b7/scratch/mongodb-backup-2026-12-03.json)), presented to the user, and upon explicit user confirmation all 22 seeded sample records (`3` clients, `3` projects, `6` tasks, `2` deliverables, `3` payments, `5` activities) were removed by exact `_id`. Remaining count in all 6 collections: `0`.
+- **Live Server Check (`http://localhost:3000/api/dashboard`)**: Verified `totalClients: 0`, `totalProjects: 0`, `activeProjects: 0`, `completedProjects: 0`, `totalEarningsPaise: 0`, `outstandingPaise: 0`, `pendingTasks: 0`, `overdueTasks: 0`.
 
 ---
 
@@ -60,5 +61,5 @@ This report verifies that **CREVANTA** operates strictly using real MongoDB reco
 
 ## 5. Remaining Items
 
-- **Sample Records Cleanup**: The 22 seeded records currently in `mongodb://127.0.0.1:27017/freelanceflow` remain preserved per Section 2 until the user explicitly approves removing them.
-- **Browser Visual Check**: Layout and responsive behavior were preserved without redesign; visual verification in the user's open browser tab is ready once the dev server reloads.
+- **Sample Records Cleanup**: Completed (`0` dummy/seeded records remaining).
+- **Browser Visual Check**: Refresh `http://localhost:3000` to view the clean zero-state CREVANTA dashboard and begin manual data entry.
