@@ -2,16 +2,7 @@
 
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
-import {
-  Save,
-  X,
-  CheckSquare,
-  Briefcase,
-  Calendar,
-  AlertCircle,
-  FileText,
-  Flag,
-} from "lucide-react";
+import { Save, X, CheckSquare, Briefcase } from "lucide-react";
 import { formatDateForInput } from "@/lib/utils";
 
 export default function TaskForm({
@@ -39,7 +30,6 @@ export default function TaskForm({
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
-  // Reset form when modal opens or initialData changes
   useEffect(() => {
     if (isOpen) {
       setFormData({
@@ -55,7 +45,6 @@ export default function TaskForm({
     }
   }, [isOpen, initialData, preselectedProjectId]);
 
-  // Load projects for dropdown
   useEffect(() => {
     async function loadProjects() {
       try {
@@ -77,15 +66,15 @@ export default function TaskForm({
 
   if (!isOpen) return null;
 
-  const handleChange = (e) => {
+  function handleChange(e) {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: "" }));
     }
-  };
+  }
 
-  const validate = () => {
+  function validateForm() {
     const newErrors = {};
     if (!formData.title.trim()) {
       newErrors.title = "Task title is required";
@@ -95,11 +84,13 @@ export default function TaskForm({
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  };
+  }
 
-  const handleSubmit = async (e) => {
+  async function handleSubmit(e) {
     e.preventDefault();
-    if (!validate()) {
+    if (loading) return;
+
+    if (!validateForm()) {
       toast.error("Please fill in required fields");
       return;
     }
@@ -131,30 +122,30 @@ export default function TaskForm({
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn">
-      <div className="relative w-full max-w-lg bg-white rounded-xl shadow-2xl border border-cream-border p-6 overflow-hidden">
-        {/* Close Button */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+      <div className="relative w-full max-w-lg bg-white rounded-xl shadow-2xl border border-ivory-border p-6 overflow-y-auto max-h-[92vh]">
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-textColor-secondary hover:text-textColor-primary hover:bg-cream-dark transition-colors"
+          aria-label="Close task form"
+          className="absolute top-4 right-4 p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-ivory-hover transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
 
-        {/* Modal Title */}
-        <div className="flex items-center gap-2.5 mb-5 pb-3 border-b border-cream-border">
-          <div className="p-2 rounded-lg bg-forest/10 text-forest">
+        <div className="flex items-center gap-2.5 mb-5 pb-3 border-b border-ivory-border">
+          <div className="p-2 rounded-lg bg-plum/10 text-plum">
             <CheckSquare className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-textColor-primary">
+            <h3 className="font-heading text-lg font-bold text-plum">
               {isEdit ? "Edit Task / Milestone" : "Add Task or Milestone"}
             </h3>
-            <p className="text-xs text-textColor-secondary">
-              Track project deliverables, action items, and key deadlines.
+            <p className="text-xs text-ink-muted">
+              Break down project deliverables and automatically track progress.
             </p>
           </div>
         </div>
@@ -162,20 +153,25 @@ export default function TaskForm({
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Associated Project */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1">
-              Project <span className="text-terracotta">*</span>
+            <label
+              htmlFor="task-project"
+              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
+            >
+              Project <span className="text-crimson">*</span>
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-textColor-secondary">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
                 <Briefcase className="w-4 h-4" />
               </div>
               <select
+                id="task-project"
                 name="project"
+                required
                 value={formData.project}
                 onChange={handleChange}
                 disabled={loadingProjects || Boolean(preselectedProjectId && !isEdit)}
-                className={`w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest ${
-                  errors.project ? "border-terracotta" : "border-cream-border"
+                className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 ${
+                  errors.project ? "border-crimson" : "border-ivory-border"
                 }`}
               >
                 <option value="">-- Select Project --</option>
@@ -186,38 +182,47 @@ export default function TaskForm({
                 ))}
               </select>
             </div>
-            {errors.project && <p className="text-xs text-terracotta mt-1">{errors.project}</p>}
+            {errors.project && <p className="text-xs text-crimson mt-1">{errors.project}</p>}
           </div>
 
           {/* Title */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1">
-              Title <span className="text-terracotta">*</span>
+            <label
+              htmlFor="task-title"
+              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
+            >
+              Title <span className="text-crimson">*</span>
             </label>
             <input
+              id="task-title"
               type="text"
               name="title"
+              required
               value={formData.title}
               onChange={handleChange}
               placeholder="e.g. Design homepage wireframes"
-              className={`w-full px-3 py-2 text-sm rounded-lg border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest ${
-                errors.title ? "border-terracotta" : "border-cream-border"
+              className={`w-full px-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 ${
+                errors.title ? "border-crimson" : "border-ivory-border"
               }`}
             />
-            {errors.title && <p className="text-xs text-terracotta mt-1">{errors.title}</p>}
+            {errors.title && <p className="text-xs text-crimson mt-1">{errors.title}</p>}
           </div>
 
-          {/* Type & Priority Grid */}
-          <div className="grid grid-cols-2 gap-3">
+          {/* Type & Priority */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1">
+              <label
+                htmlFor="task-type"
+                className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
+              >
                 Type
               </label>
               <select
+                id="task-type"
                 name="type"
                 value={formData.type}
                 onChange={handleChange}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-cream-border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest"
+                className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20"
               >
                 <option value="Task">Standard Task</option>
                 <option value="Milestone">Key Milestone</option>
@@ -225,14 +230,18 @@ export default function TaskForm({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1">
+              <label
+                htmlFor="task-priority"
+                className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
+              >
                 Priority
               </label>
               <select
+                id="task-priority"
                 name="priority"
                 value={formData.priority}
                 onChange={handleChange}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-cream-border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest"
+                className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20"
               >
                 <option value="Low">Low</option>
                 <option value="Medium">Medium</option>
@@ -241,17 +250,21 @@ export default function TaskForm({
             </div>
           </div>
 
-          {/* Status & Due Date Grid */}
-          <div className="grid grid-cols-2 gap-3">
+          {/* Status & Due Date */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1">
+              <label
+                htmlFor="task-status"
+                className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
+              >
                 Status
               </label>
               <select
+                id="task-status"
                 name="status"
                 value={formData.status}
                 onChange={handleChange}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-cream-border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest"
+                className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20"
               >
                 <option value="To Do">To Do</option>
                 <option value="In Progress">In Progress</option>
@@ -260,53 +273,61 @@ export default function TaskForm({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1">
+              <label
+                htmlFor="task-dueDate"
+                className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
+              >
                 Due Date
               </label>
               <input
+                id="task-dueDate"
                 type="date"
                 name="dueDate"
                 value={formData.dueDate}
                 onChange={handleChange}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-cream-border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest"
+                className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20"
               />
             </div>
           </div>
 
           {/* Description */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1">
+            <label
+              htmlFor="task-description"
+              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
+            >
               Description (Optional)
             </label>
             <textarea
+              id="task-description"
               name="description"
               rows={2}
               value={formData.description}
               onChange={handleChange}
               placeholder="Add details, criteria or checklist items..."
-              className="w-full px-3 py-2 text-sm rounded-lg border border-cream-border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest"
+              className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20"
             />
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-cream-border">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-ivory-border">
             <button
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="px-4 py-2 text-sm font-medium rounded-lg border border-cream-border text-textColor-secondary hover:bg-cream-dark transition-colors"
+              className="px-4 py-2 text-sm font-medium rounded-lg border border-ivory-border text-ink hover:bg-ivory-hover transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-forest text-white hover:bg-forest-light transition-colors shadow-sm"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-plum text-white hover:bg-plum-light transition-colors shadow-sm disabled:opacity-70"
             >
               {loading && (
                 <div className="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" />
               )}
-              <Save className="w-4 h-4 text-copper-light" />
+              <Save className="w-4 h-4 text-clay" />
               <span>{isEdit ? "Update Task" : "Save Task"}</span>
             </button>
           </div>

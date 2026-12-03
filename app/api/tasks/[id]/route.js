@@ -8,6 +8,10 @@ import mongoose from "mongoose";
 
 export const runtime = "nodejs";
 
+const ALLOWED_TYPES = ["Task", "Milestone"];
+const ALLOWED_PRIORITIES = ["Low", "Medium", "High"];
+const ALLOWED_STATUSES = ["To Do", "In Progress", "Completed"];
+
 /**
  * GET /api/tasks/[id]
  */
@@ -35,7 +39,7 @@ export async function GET(request, { params }) {
 
 /**
  * PATCH /api/tasks/[id]
- * Update task details or change status, updating project progress automatically
+ * Update task details or change status, recalculating project progress automatically
  */
 export async function PATCH(request, { params }) {
   try {
@@ -56,19 +60,46 @@ export async function PATCH(request, { params }) {
     const { title, description, type, priority, dueDate, status } = body;
 
     const updateData = {};
-    if (title !== undefined) updateData.title = title.trim();
-    if (description !== undefined) updateData.description = description.trim();
-    if (type !== undefined) updateData.type = type;
-    if (priority !== undefined) updateData.priority = priority;
-    if (dueDate !== undefined) updateData.dueDate = dueDate ? new Date(dueDate) : null;
 
-    // Handle status change and completion date
-    const statusChangedToCompleted =
-      status === "Completed" && existingTask.status !== "Completed";
-    const statusChangedFromCompleted =
-      status !== undefined && status !== "Completed" && existingTask.status === "Completed";
+    if (title !== undefined) {
+      if (!title.trim()) {
+        return jsonResponse(false, "Task title cannot be empty", null, 400);
+      }
+      updateData.title = title.trim();
+    }
 
+    if (description !== undefined) {
+      updateData.description = description.trim();
+    }
+
+    if (type !== undefined) {
+      if (!ALLOWED_TYPES.includes(type)) {
+        return jsonResponse(false, "Invalid task type", null, 400);
+      }
+      updateData.type = type;
+    }
+
+    if (priority !== undefined) {
+      if (!ALLOWED_PRIORITIES.includes(priority)) {
+        return jsonResponse(false, "Invalid task priority", null, 400);
+      }
+      updateData.priority = priority;
+    }
+
+    if (dueDate !== undefined) {
+      updateData.dueDate = dueDate ? new Date(dueDate) : null;
+    }
+
+    let statusChangedToCompleted = false;
     if (status !== undefined) {
+      if (!ALLOWED_STATUSES.includes(status)) {
+        return jsonResponse(false, "Invalid task status", null, 400);
+      }
+      statusChangedToCompleted =
+        status === "Completed" && existingTask.status !== "Completed";
+      const statusChangedFromCompleted =
+        status !== "Completed" && existingTask.status === "Completed";
+
       updateData.status = status;
       if (statusChangedToCompleted) {
         updateData.completedAt = new Date();
@@ -82,13 +113,11 @@ export async function PATCH(request, { params }) {
       runValidators: true,
     }).populate("project", "title status");
 
-    // Automatically recalculate project progress
     const projectId = updatedTask.project._id || updatedTask.project;
     const allProjectTasks = await Task.find({ project: projectId });
     const newProgress = calculateProgress(allProjectTasks);
     await Project.findByIdAndUpdate(projectId, { progress: newProgress });
 
-    // Log Activity if completed
     if (statusChangedToCompleted) {
       await logActivity({
         project: projectId,
@@ -130,7 +159,6 @@ export async function DELETE(request, { params }) {
     const projectId = task.project;
     await Task.findByIdAndDelete(id);
 
-    // Recalculate remaining project progress
     const remainingTasks = await Task.find({ project: projectId });
     const newProgress = calculateProgress(remainingTasks);
     await Project.findByIdAndUpdate(projectId, { progress: newProgress });

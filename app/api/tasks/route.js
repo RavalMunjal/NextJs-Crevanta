@@ -9,9 +9,13 @@ import mongoose from "mongoose";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const ALLOWED_TYPES = ["Task", "Milestone"];
+const ALLOWED_PRIORITIES = ["Low", "Medium", "High"];
+const ALLOWED_STATUSES = ["To Do", "In Progress", "Completed"];
+
 /**
  * GET /api/tasks
- * Fetch tasks with optional filters (project, status, priority, search)
+ * Fetch tasks with optional filters (project, status, priority, type, search)
  */
 export async function GET(request) {
   try {
@@ -30,15 +34,15 @@ export async function GET(request) {
       query.project = projectId;
     }
 
-    if (status) {
+    if (status && ALLOWED_STATUSES.includes(status)) {
       query.status = status;
     }
 
-    if (priority) {
+    if (priority && ALLOWED_PRIORITIES.includes(priority)) {
       query.priority = priority;
     }
 
-    if (type) {
+    if (type && ALLOWED_TYPES.includes(type)) {
       query.type = type;
     }
 
@@ -71,7 +75,6 @@ export async function POST(request) {
     const body = await request.json();
     const { project, title, description, type, priority, dueDate, status } = body;
 
-    // Validation
     if (!title || !title.trim()) {
       return jsonResponse(false, "Task title is required", null, 400);
     }
@@ -85,33 +88,56 @@ export async function POST(request) {
       return jsonResponse(false, "Selected project does not exist", null, 404);
     }
 
-    const isCompleted = status === "Completed";
+    const safeType = type || "Task";
+    if (!ALLOWED_TYPES.includes(safeType)) {
+      return jsonResponse(false, "Invalid task type", null, 400);
+    }
+
+    const safePriority = priority || "Medium";
+    if (!ALLOWED_PRIORITIES.includes(safePriority)) {
+      return jsonResponse(false, "Invalid task priority", null, 400);
+    }
+
+    const safeStatus = status || "To Do";
+    if (!ALLOWED_STATUSES.includes(safeStatus)) {
+      return jsonResponse(false, "Invalid task status", null, 400);
+    }
+
+    const isCompleted = safeStatus === "Completed";
 
     const newTask = await Task.create({
       project,
       title: title.trim(),
       description: (description || "").trim(),
-      type: type || "Task",
-      priority: priority || "Medium",
+      type: safeType,
+      priority: safePriority,
       dueDate: dueDate ? new Date(dueDate) : null,
-      status: status || "To Do",
+      status: safeStatus,
       completedAt: isCompleted ? new Date() : null,
     });
 
-    // Recalculate project progress
+    // Recalculate project progress using (Completed / Total) * 100
     const allProjectTasks = await Task.find({ project });
     const updatedProgress = calculateProgress(allProjectTasks);
     await Project.findByIdAndUpdate(project, { progress: updatedProgress });
 
     await newTask.populate("project", "title status");
 
-    // Log Activity
     await logActivity({
       project,
-      title: `${type || "Task"} Created`,
-      description: `Added ${type || "Task"} "${newTask.title}" to project "${projectRecord.title}"`,
+      title: `${safeType} Created`,
+      description: `Added ${safeType} "${newTask.title}" to project "${projectRecord.title}"`,
       type: "TASK_CREATED",
     });
+
+    if (isCompleted) {
+      await logActivity({
+        project,
+        title: `${safeType} Completed`,
+        description: `Completed ${safeType.toLowerCase()} "${newTask.title}"`,
+        type: safeType === "Milestone" ? "MILESTONE_COMPLETED" : "TASK_COMPLETED",
+      });
+    }
 
     return jsonResponse(true, "Task created successfully", newTask, 201);
   } catch (error) {
