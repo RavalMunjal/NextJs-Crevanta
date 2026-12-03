@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * GET /api/reports
- * Analytics and reporting endpoint with date range, client, and project status filters
+ * Analytics endpoint with synchronized date range, client, and project status filters
  */
 export async function GET(request) {
   try {
@@ -37,33 +37,79 @@ export async function GET(request) {
       projectQuery.status = status;
     }
 
-    // Build payment query
-    const paymentQuery = {};
-    if (startDate || endDate) {
-      paymentQuery.paymentDate = {};
-      if (startDate) paymentQuery.paymentDate.$gte = new Date(startDate);
-      if (endDate) paymentQuery.paymentDate.$lte = new Date(endDate);
-    }
-
-    const [clients, projects, tasks, payments] = await Promise.all([
+    const [clients, projects] = await Promise.all([
       Client.find().sort({ fullName: 1 }),
-      Project.find(projectQuery).populate("client", "fullName company email").sort({ createdAt: -1 }),
-      Task.find().populate("project", "title"),
-      Payment.find(paymentQuery)
-        .populate({
-          path: "project",
-          select: "title agreedAmount client",
-          populate: { path: "client", select: "fullName company email" },
-        })
-        .sort({ paymentDate: -1 }),
+      Project.find(projectQuery)
+        .populate("client", "fullName company email")
+        .sort({ createdAt: -1 }),
     ]);
 
-    // Financial totals
-    const totalAgreedPaise = projects.reduce((sum, p) => sum + (Number(p.agreedAmount) || 0), 0);
-    const totalPaidPaise = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-    const outstandingPaise = Math.max(0, totalAgreedPaise - totalPaidPaise);
+    const filteredProjectIds = projects.map((p) => p._id);
 
-    // Task Completion Statistics
+    // Filter tasks to only the matching projects
+    const tasks = await Task.find({
+      project: { $in: filteredProjectIds },
+    }).populate("project", "title");
+
+    // Filter payments to matching projects AND selected date range
+    const paymentQuery = {
+      project: { $in: filteredProjectIds },
+    };
+
+    if (startDate || endDate) {
+      paymentQuery.paymentDate = {};
+      if (startDate) {
+        paymentQuery.paymentDate.$gte = new Date(startDate);
+      }
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        paymentQuery.paymentDate.$lte = end;
+      }
+    }
+
+    const payments = await Payment.find(paymentQuery)
+      .populate({
+        path: "project",
+        select: "title agreedAmount client status",
+        populate: { path: "client", select: "fullName company email" },
+      })
+      .sort({ paymentDate: -1 });
+
+    // For accurate per-project outstanding balance, also get all payments on filtered projects
+    const allPaymentsForProjects =
+      startDate || endDate
+        ? await Payment.find({ project: { $in: filteredProjectIds } }).select("project amount")
+        : payments;
+
+    const totalAgreedPaise = projects.reduce(
+      (sum, p) => sum + (Number(p.agreedAmount) || 0),
+      0
+    );
+    const totalPaidInRangePaise = payments.reduce(
+      (sum, p) => sum + (Number(p.amount) || 0),
+      0
+    );
+    const totalPaidAllTimePaise = allPaymentsForProjects.reduce(
+      (sum, p) => sum + (Number(p.amount) || 0),
+      0
+    );
+    const outstandingPaise = Math.max(0, totalAgreedPaise - totalPaidAllTimePaise);
+
+    const activeProjects = projects.filter(
+      (p) => p.status === "In Progress" || p.status === "Planning"
+    ).length;
+    const completedProjects = projects.filter((p) => p.status === "Completed").length;
+
+    const now = new Date();
+    const upcomingDeadlines = projects
+      .filter((p) => {
+        if (p.status === "Completed" || p.status === "Cancelled" || !p.deadline) return false;
+        const diffDays = (new Date(p.deadline) - now) / (1000 * 60 * 60 * 24);
+        return diffDays >= -1 && diffDays <= 14;
+      })
+      .slice(0, 6);
+
     const taskStats = {
       total: tasks.length,
       completed: tasks.filter((t) => t.status === "Completed").length,
@@ -71,18 +117,32 @@ export async function GET(request) {
       toDo: tasks.filter((t) => t.status === "To Do").length,
     };
 
-    // Client-wise earnings list
-    const clientEarnings = buildClientEarningsList(clients, projects, payments);
+    const relevantClients =
+      clientId && mongoose.Types.ObjectId.isValid(clientId)
+        ? clients.filter((c) => c._id.toString() === clientId)
+        : clients;
 
-    // Project-wise earnings list
+    const clientEarnings = buildClientEarningsList(relevantClients, projects, payments);
+
     const projectEarnings = projects.map((proj) => {
       const projId = proj._id.toString();
-      const projPayments = payments.filter(
+      const projRangePayments = payments.filter(
         (p) => (p.project?._id?.toString() || p.project?.toString()) === projId
       );
-      const collectedPaise = projPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+      const projAllPayments = allPaymentsForProjects.filter(
+        (p) => (p.project?._id?.toString() || p.project?.toString()) === projId
+      );
+
+      const collectedPaise = projRangePayments.reduce(
+        (sum, p) => sum + (Number(p.amount) || 0),
+        0
+      );
+      const allTimePaidPaise = projAllPayments.reduce(
+        (sum, p) => sum + (Number(p.amount) || 0),
+        0
+      );
       const agreedPaise = Number(proj.agreedAmount) || 0;
-      const duePaise = Math.max(0, agreedPaise - collectedPaise);
+      const duePaise = Math.max(0, agreedPaise - allTimePaidPaise);
 
       return {
         projectId: projId,
@@ -96,21 +156,23 @@ export async function GET(request) {
       };
     });
 
-    // Chart Series
     const monthlyRevenue = buildMonthlyRevenueSeries(payments);
     const projectStatusDistribution = buildProjectStatusDistribution(projects);
 
     return jsonResponse(true, "Report metrics generated successfully", {
       summary: {
         totalAgreedPaise,
-        totalPaidPaise,
+        totalPaidPaise: totalPaidInRangePaise,
         outstandingPaise,
         totalProjects: projects.length,
-        totalClients: clients.length,
+        activeProjects,
+        completedProjects,
+        totalClients: relevantClients.length,
       },
       taskStats,
       clientEarnings,
       projectEarnings,
+      upcomingDeadlines,
       charts: {
         monthlyRevenue,
         projectStatusDistribution,
