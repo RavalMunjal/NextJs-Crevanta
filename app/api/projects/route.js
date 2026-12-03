@@ -9,9 +9,12 @@ import mongoose from "mongoose";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const ALLOWED_STATUSES = ["Planning", "In Progress", "On Hold", "Completed", "Cancelled"];
+const ALLOWED_PRIORITIES = ["Low", "Medium", "High"];
+
 /**
  * GET /api/projects
- * List projects with filters, search, and sorting
+ * List projects with search, client, status, priority filters and sorting
  */
 export async function GET(request) {
   try {
@@ -30,11 +33,11 @@ export async function GET(request) {
       query.client = clientId;
     }
 
-    if (status) {
+    if (status && ALLOWED_STATUSES.includes(status)) {
       query.status = status;
     }
 
-    if (priority) {
+    if (priority && ALLOWED_PRIORITIES.includes(priority)) {
       query.priority = priority;
     }
 
@@ -67,7 +70,7 @@ export async function GET(request) {
 
 /**
  * POST /api/projects
- * Create a new project
+ * Create a new project contract
  */
 export async function POST(request) {
   try {
@@ -99,8 +102,14 @@ export async function POST(request) {
       return jsonResponse(false, "Selected client does not exist", null, 404);
     }
 
-    if (agreedAmount === undefined || Number(agreedAmount) < 0) {
+    const agreedNum = Number(agreedAmount);
+    if (agreedAmount === undefined || isNaN(agreedNum) || agreedNum < 0) {
       return jsonResponse(false, "Valid agreed payment amount is required", null, 400);
+    }
+
+    const budgetNum = budget !== undefined && budget !== "" ? Number(budget) : agreedNum;
+    if (isNaN(budgetNum) || budgetNum < 0) {
+      return jsonResponse(false, "Budget cannot be negative", null, 400);
     }
 
     if (!deadline) {
@@ -110,12 +119,26 @@ export async function POST(request) {
     const start = startDate ? new Date(startDate) : new Date();
     const end = new Date(deadline);
 
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+      return jsonResponse(false, "Invalid start or deadline date", null, 400);
+    }
+
     if (end < start) {
       return jsonResponse(false, "Project deadline cannot be earlier than start date", null, 400);
     }
 
-    const agreedPaise = rupeesToPaise(agreedAmount);
-    const budgetPaise = budget !== undefined ? rupeesToPaise(budget) : agreedPaise;
+    const safePriority = priority || "Medium";
+    if (!ALLOWED_PRIORITIES.includes(safePriority)) {
+      return jsonResponse(false, "Invalid project priority", null, 400);
+    }
+
+    const safeStatus = status || "Planning";
+    if (!ALLOWED_STATUSES.includes(safeStatus)) {
+      return jsonResponse(false, "Invalid project status", null, 400);
+    }
+
+    const agreedPaise = rupeesToPaise(agreedNum);
+    const budgetPaise = rupeesToPaise(budgetNum);
 
     const newProject = await Project.create({
       title: title.trim(),
@@ -125,8 +148,8 @@ export async function POST(request) {
       agreedAmount: agreedPaise,
       startDate: start,
       deadline: end,
-      priority: priority || "Medium",
-      status: status || "Planning",
+      priority: safePriority,
+      status: safeStatus,
       progress: 0,
     });
 

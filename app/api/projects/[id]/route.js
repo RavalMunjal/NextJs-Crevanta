@@ -1,15 +1,19 @@
 import connectToDatabase from "@/lib/mongodb";
 import Project from "@/models/Project";
+import Client from "@/models/Client";
 import Task from "@/models/Task";
 import Deliverable from "@/models/Deliverable";
 import Payment from "@/models/Payment";
 import Activity from "@/models/Activity";
 import { jsonResponse } from "@/lib/utils";
 import { logActivity } from "@/lib/activity";
-import { calculatePaymentSummary, rupeesToPaise } from "@/lib/calculations";
+import { calculateBalance, rupeesToPaise, paiseToRupees } from "@/lib/calculations";
 import mongoose from "mongoose";
 
 export const runtime = "nodejs";
+
+const ALLOWED_STATUSES = ["Planning", "In Progress", "On Hold", "Completed", "Cancelled"];
+const ALLOWED_PRIORITIES = ["Low", "Medium", "High"];
 
 /**
  * GET /api/projects/[id]
@@ -25,21 +29,28 @@ export async function GET(request, { params }) {
 
     await connectToDatabase();
 
-    const project = await Project.findById(id).populate("client", "fullName company email phone");
+    const project = await Project.findById(id).populate(
+      "client",
+      "fullName company email phone"
+    );
     if (!project) {
       return jsonResponse(false, "Project not found", null, 404);
     }
 
-    // Fetch related items in parallel
     const [tasks, deliverables, payments, activities] = await Promise.all([
       Task.find({ project: id }).sort({ createdAt: -1 }),
       Deliverable.find({ project: id }).sort({ createdAt: -1 }),
-      Payment.find({ project: id }).sort({ paymentDate: -1 }),
-      Activity.find({ project: id }).sort({ createdAt: -1 }).limit(20),
+      Payment.find({ project: id })
+        .populate({
+          path: "project",
+          select: "title agreedAmount status client",
+          populate: { path: "client", select: "fullName company email" },
+        })
+        .sort({ paymentDate: -1 }),
+      Activity.find({ project: id }).sort({ createdAt: -1 }).limit(25),
     ]);
 
-    // Financial balance calculation
-    const financialSummary = calculatePaymentSummary(project.agreedAmount, payments);
+    const financialSummary = calculateBalance(project.agreedAmount, payments);
 
     return jsonResponse(true, "Project workspace loaded successfully", {
       project,
@@ -57,7 +68,7 @@ export async function GET(request, { params }) {
 
 /**
  * PATCH /api/projects/[id]
- * Update project details, status, or financial terms
+ * Update project details, status, priority, dates, or financial terms
  */
 export async function PATCH(request, { params }) {
   try {
@@ -90,23 +101,50 @@ export async function PATCH(request, { params }) {
 
     const updateData = {};
 
-    if (title !== undefined) updateData.title = title.trim();
-    if (client !== undefined && mongoose.Types.ObjectId.isValid(client)) updateData.client = client;
-    if (description !== undefined) updateData.description = description.trim();
-    if (priority !== undefined) updateData.priority = priority;
+    if (title !== undefined) {
+      if (!title.trim()) {
+        return jsonResponse(false, "Project title cannot be empty", null, 400);
+      }
+      updateData.title = title.trim();
+    }
 
-    // Check if agreed amount is being changed
+    if (client !== undefined) {
+      if (!mongoose.Types.ObjectId.isValid(client)) {
+        return jsonResponse(false, "Invalid client reference", null, 400);
+      }
+      const existingClient = await Client.findById(client);
+      if (!existingClient) {
+        return jsonResponse(false, "Selected client does not exist", null, 404);
+      }
+      updateData.client = client;
+    }
+
+    if (description !== undefined) {
+      updateData.description = description.trim();
+    }
+
+    if (priority !== undefined) {
+      if (!ALLOWED_PRIORITIES.includes(priority)) {
+        return jsonResponse(false, "Invalid project priority", null, 400);
+      }
+      updateData.priority = priority;
+    }
+
+    // Validate agreed amount against payments already received
     if (agreedAmount !== undefined) {
-      const newAgreedPaise = rupeesToPaise(agreedAmount);
-      // Fetch total payments already made
+      const agreedNum = Number(agreedAmount);
+      if (isNaN(agreedNum) || agreedNum < 0) {
+        return jsonResponse(false, "Agreed amount cannot be negative", null, 400);
+      }
+
+      const newAgreedPaise = rupeesToPaise(agreedNum);
       const payments = await Payment.find({ project: id });
       const totalPaid = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
 
-      // Section 13: "Do not allow reducing project amount below received payments"
       if (newAgreedPaise < totalPaid) {
         return jsonResponse(
           false,
-          `Cannot reduce agreed amount below already collected payments (Rs. ${(totalPaid / 100).toLocaleString("en-IN")})`,
+          `Cannot reduce agreed amount below received payments (Rs. ${paiseToRupees(totalPaid).toLocaleString("en-IN")})`,
           null,
           400
         );
@@ -115,16 +153,38 @@ export async function PATCH(request, { params }) {
     }
 
     if (budget !== undefined) {
-      updateData.budget = rupeesToPaise(budget);
+      const budgetNum = Number(budget);
+      if (isNaN(budgetNum) || budgetNum < 0) {
+        return jsonResponse(false, "Budget cannot be negative", null, 400);
+      }
+      updateData.budget = rupeesToPaise(budgetNum);
     }
 
-    if (startDate !== undefined) updateData.startDate = new Date(startDate);
-    if (deadline !== undefined) updateData.deadline = new Date(deadline);
-    if (progress !== undefined) updateData.progress = Math.min(100, Math.max(0, Number(progress)));
+    // Validate date consistency
+    const finalStart = startDate !== undefined ? new Date(startDate) : currentProject.startDate;
+    const finalDeadline = deadline !== undefined ? new Date(deadline) : currentProject.deadline;
 
-    // Status change logging
-    const statusChanged = status !== undefined && status !== currentProject.status;
+    if (isNaN(finalStart.getTime()) || isNaN(finalDeadline.getTime())) {
+      return jsonResponse(false, "Invalid start or deadline date", null, 400);
+    }
+
+    if (finalDeadline < finalStart) {
+      return jsonResponse(false, "Project deadline cannot be earlier than start date", null, 400);
+    }
+
+    if (startDate !== undefined) updateData.startDate = finalStart;
+    if (deadline !== undefined) updateData.deadline = finalDeadline;
+
+    if (progress !== undefined) {
+      updateData.progress = Math.min(100, Math.max(0, Number(progress) || 0));
+    }
+
+    let statusChanged = false;
     if (status !== undefined) {
+      if (!ALLOWED_STATUSES.includes(status)) {
+        return jsonResponse(false, "Invalid project status", null, 400);
+      }
+      statusChanged = status !== currentProject.status;
       updateData.status = status;
     }
 
@@ -133,13 +193,19 @@ export async function PATCH(request, { params }) {
       runValidators: true,
     }).populate("client", "fullName company email");
 
-    // Log Activity if status changed
     if (statusChanged) {
       await logActivity({
         project: id,
         title: "Project Status Changed",
-        description: `Project "${updatedProject.title}" status changed to ${status}`,
+        description: `Project "${updatedProject.title}" status changed from ${currentProject.status} to ${status}`,
         type: "PROJECT_STATUS_CHANGED",
+      });
+    } else {
+      await logActivity({
+        project: id,
+        title: "Project Updated",
+        description: `Updated project details for "${updatedProject.title}"`,
+        type: "PROJECT_UPDATED",
       });
     }
 
@@ -152,7 +218,7 @@ export async function PATCH(request, { params }) {
 
 /**
  * DELETE /api/projects/[id]
- * Safe delete: Prevent deletion if tasks, deliverables, or payments exist
+ * Safe delete: prevent deletion if tasks, deliverables, or payments exist
  */
 export async function DELETE(request, { params }) {
   try {
@@ -164,7 +230,6 @@ export async function DELETE(request, { params }) {
 
     await connectToDatabase();
 
-    // Check for dependent records
     const [taskCount, deliverableCount, paymentCount] = await Promise.all([
       Task.countDocuments({ project: id }),
       Deliverable.countDocuments({ project: id }),
@@ -174,9 +239,9 @@ export async function DELETE(request, { params }) {
     if (taskCount > 0 || deliverableCount > 0 || paymentCount > 0) {
       return jsonResponse(
         false,
-        `Cannot delete project with dependent records. This project has ${taskCount} task(s), ${deliverableCount} deliverable(s), and ${paymentCount} payment record(s). Delete or resolve them first.`,
+        `Cannot delete project with dependent records (${taskCount} task(s), ${deliverableCount} deliverable(s), ${paymentCount} payment(s)). Resolve them first.`,
         null,
-        400
+        409
       );
     }
 

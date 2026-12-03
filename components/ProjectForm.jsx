@@ -10,7 +10,6 @@ import {
   Users,
   IndianRupee,
   Calendar,
-  AlertCircle,
   FileText,
 } from "lucide-react";
 import Link from "next/link";
@@ -22,11 +21,9 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
   const searchParams = useSearchParams();
   const preselectedClientId = searchParams?.get("clientId") || "";
 
-  // Available clients list for dropdown
   const [clients, setClients] = useState([]);
   const [loadingClients, setLoadingClients] = useState(true);
 
-  // Form State
   const [formData, setFormData] = useState({
     title: initialData?.title || "",
     client: initialData?.client?._id || initialData?.client || preselectedClientId,
@@ -44,9 +41,8 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
-  // Fetch clients for dropdown
   useEffect(() => {
-    async function fetchClients() {
+    async function loadClients() {
       try {
         const res = await fetch("/api/clients");
         const result = await res.json();
@@ -59,19 +55,18 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
         setLoadingClients(false);
       }
     }
-    fetchClients();
+    loadClients();
   }, []);
 
-  const handleChange = (e) => {
+  function handleChange(e) {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: "" }));
     }
-  };
+  }
 
-  // Client-side validation
-  const validateForm = () => {
+  function validateForm() {
     const newErrors = {};
 
     if (!formData.title.trim()) {
@@ -82,8 +77,12 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
       newErrors.client = "Please select a client";
     }
 
-    if (!formData.agreedAmount || Number(formData.agreedAmount) < 0) {
+    if (formData.agreedAmount === "" || Number(formData.agreedAmount) < 0) {
       newErrors.agreedAmount = "Valid agreed payment amount is required";
+    }
+
+    if (formData.budget !== "" && Number(formData.budget) < 0) {
+      newErrors.budget = "Budget cannot be negative";
     }
 
     if (!formData.deadline) {
@@ -94,10 +93,11 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  };
+  }
 
-  const handleSubmit = async (e) => {
+  async function handleSubmit(e) {
     e.preventDefault();
+    if (loading) return;
 
     if (!validateForm()) {
       toast.error("Please fill in all required project fields correctly");
@@ -112,7 +112,7 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
 
       const payload = {
         ...formData,
-        budget: formData.budget ? Number(formData.budget) : Number(formData.agreedAmount),
+        budget: formData.budget !== "" ? Number(formData.budget) : Number(formData.agreedAmount),
         agreedAmount: Number(formData.agreedAmount),
       };
 
@@ -129,7 +129,7 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
       }
 
       toast.success(isEdit ? "Project updated successfully!" : "Project created successfully!");
-      router.push(isEdit ? `/projects/${initialData._id}` : "/projects");
+      router.push(isEdit ? `/projects/${initialData._id}` : `/projects/${result.data._id}`);
       router.refresh();
     } catch (err) {
       console.error("Project submit error:", err);
@@ -137,80 +137,89 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   return (
-    <div className="max-w-3xl mx-auto bg-white rounded-xl border border-cream-border card-shadow p-6 md:p-8">
-      {/* Header */}
-      <div className="flex items-center justify-between pb-6 mb-6 border-b border-cream-border">
+    <div className="max-w-3xl mx-auto bg-white rounded-xl border border-ivory-border card-shadow p-6 md:p-8">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-6 border-b border-ivory-border">
         <div>
-          <h2 className="text-xl font-bold text-textColor-primary">
+          <h2 className="font-heading text-xl font-bold text-plum">
             {isEdit ? "Edit Project Contract" : "Create New Project"}
           </h2>
-          <p className="text-xs text-textColor-secondary mt-1">
+          <p className="text-xs text-ink-muted mt-1">
             {isEdit
               ? "Update project timeline, agreed payment, and contract terms."
-              : "Define project scope, assign client, set deadline and budget."}
+              : "Define project scope, assign a client, set deadline and budget."}
           </p>
         </div>
 
         <Link
           href={isEdit ? `/projects/${initialData._id}` : "/projects"}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg text-textColor-secondary hover:text-textColor-primary hover:bg-cream-dark transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg text-ink-muted hover:text-ink hover:bg-ivory-hover transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Cancel</span>
+          <span>Back</span>
         </Link>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* Project Title */}
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1.5">
-            Project Title <span className="text-terracotta">*</span>
+          <label
+            htmlFor="project-title"
+            className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
+          >
+            Project Title <span className="text-crimson">*</span>
           </label>
           <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-textColor-secondary">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
               <Briefcase className="w-4 h-4" />
             </div>
             <input
+              id="project-title"
               type="text"
               name="title"
+              required
               value={formData.title}
               onChange={handleChange}
-              placeholder="e.g. E-Commerce Website Redesign"
-              className={`w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest focus:border-forest ${
-                errors.title ? "border-terracotta" : "border-cream-border"
+              placeholder="e.g. Brand Website Redesign"
+              className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum ${
+                errors.title ? "border-crimson" : "border-ivory-border"
               }`}
             />
           </div>
-          {errors.title && <p className="text-xs text-terracotta mt-1">{errors.title}</p>}
+          {errors.title && <p className="text-xs text-crimson mt-1">{errors.title}</p>}
         </div>
 
-        {/* Client Selection */}
+        {/* Client Assignment */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-textColor-primary">
-              Client Assignment <span className="text-terracotta">*</span>
+            <label
+              htmlFor="project-client"
+              className="text-xs font-semibold uppercase tracking-wider text-ink"
+            >
+              Client Assignment <span className="text-crimson">*</span>
             </label>
             <Link
               href="/clients/new"
-              className="text-xs font-semibold text-forest hover:underline"
+              className="text-xs font-semibold text-plum hover:text-clay hover:underline"
             >
               + Create Client
             </Link>
           </div>
           <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-textColor-secondary">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
               <Users className="w-4 h-4" />
             </div>
             <select
+              id="project-client"
               name="client"
+              required
               value={formData.client}
               onChange={handleChange}
               disabled={loadingClients}
-              className={`w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest focus:border-forest ${
-                errors.client ? "border-terracotta" : "border-cream-border"
+              className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum ${
+                errors.client ? "border-crimson" : "border-ivory-border"
               }`}
             >
               <option value="">-- Select Client --</option>
@@ -221,49 +230,58 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
               ))}
             </select>
           </div>
-          {errors.client && <p className="text-xs text-terracotta mt-1">{errors.client}</p>}
+          {errors.client && <p className="text-xs text-crimson mt-1">{errors.client}</p>}
         </div>
 
-        {/* Financial Fields (Agreed Amount & Budget) */}
+        {/* Financial Fields */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1.5">
-              Agreed Payment (INR ₹) <span className="text-terracotta">*</span>
+            <label
+              htmlFor="project-agreedAmount"
+              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
+            >
+              Agreed Payment (INR ₹) <span className="text-crimson">*</span>
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-textColor-secondary">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
                 <IndianRupee className="w-4 h-4" />
               </div>
               <input
+                id="project-agreedAmount"
                 type="number"
                 name="agreedAmount"
+                required
                 value={formData.agreedAmount}
                 onChange={handleChange}
                 min="0"
                 step="1"
-                placeholder="e.g. 25000"
-                className={`w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest focus:border-forest ${
-                  errors.agreedAmount ? "border-terracotta" : "border-cream-border"
+                placeholder="e.g. 20000"
+                className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum ${
+                  errors.agreedAmount ? "border-crimson" : "border-ivory-border"
                 }`}
               />
             </div>
             {errors.agreedAmount && (
-              <p className="text-xs text-terracotta mt-1">{errors.agreedAmount}</p>
+              <p className="text-xs text-crimson mt-1">{errors.agreedAmount}</p>
             )}
-            <span className="text-[11px] text-textColor-secondary mt-1 block">
-              Contract amount expected from client.
+            <span className="text-[11px] text-ink-muted mt-1 block">
+              Contract fee expected from client.
             </span>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1.5">
+            <label
+              htmlFor="project-budget"
+              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
+            >
               Estimated Budget (INR ₹)
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-textColor-secondary">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
                 <IndianRupee className="w-4 h-4" />
               </div>
               <input
+                id="project-budget"
                 type="number"
                 name="budget"
                 value={formData.budget}
@@ -271,55 +289,67 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
                 min="0"
                 step="1"
                 placeholder="e.g. 25000"
-                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-cream-border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest focus:border-forest"
+                className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum ${
+                  errors.budget ? "border-crimson" : "border-ivory-border"
+                }`}
               />
             </div>
-            <span className="text-[11px] text-textColor-secondary mt-1 block">
+            {errors.budget && <p className="text-xs text-crimson mt-1">{errors.budget}</p>}
+            <span className="text-[11px] text-ink-muted mt-1 block">
               Internal project budget estimation.
             </span>
           </div>
         </div>
 
-        {/* Dates (Start Date & Deadline) */}
+        {/* Dates */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1.5">
+            <label
+              htmlFor="project-startDate"
+              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
+            >
               Start Date
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-textColor-secondary">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
                 <Calendar className="w-4 h-4" />
               </div>
               <input
+                id="project-startDate"
                 type="date"
                 name="startDate"
                 value={formData.startDate}
                 onChange={handleChange}
-                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-cream-border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest focus:border-forest"
+                className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1.5">
-              Project Deadline <span className="text-terracotta">*</span>
+            <label
+              htmlFor="project-deadline"
+              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
+            >
+              Project Deadline <span className="text-crimson">*</span>
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-textColor-secondary">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
                 <Calendar className="w-4 h-4" />
               </div>
               <input
+                id="project-deadline"
                 type="date"
                 name="deadline"
+                required
                 value={formData.deadline}
                 onChange={handleChange}
-                className={`w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest focus:border-forest ${
-                  errors.deadline ? "border-terracotta" : "border-cream-border"
+                className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum ${
+                  errors.deadline ? "border-crimson" : "border-ivory-border"
                 }`}
               />
             </div>
             {errors.deadline && (
-              <p className="text-xs text-terracotta mt-1">{errors.deadline}</p>
+              <p className="text-xs text-crimson mt-1">{errors.deadline}</p>
             )}
           </div>
         </div>
@@ -327,30 +357,38 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
         {/* Priority & Status */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1.5">
+            <label
+              htmlFor="project-priority"
+              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
+            >
               Priority Level
             </label>
             <select
+              id="project-priority"
               name="priority"
               value={formData.priority}
               onChange={handleChange}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-cream-border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest focus:border-forest"
+              className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum"
             >
               <option value="Low">Low</option>
               <option value="Medium">Medium</option>
-              <option value="High">High Priority</option>
+              <option value="High">High</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1.5">
+            <label
+              htmlFor="project-status"
+              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
+            >
               Project Status
             </label>
             <select
+              id="project-status"
               name="status"
               value={formData.status}
               onChange={handleChange}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-cream-border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest focus:border-forest"
+              className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum"
             >
               <option value="Planning">Planning</option>
               <option value="In Progress">In Progress</option>
@@ -363,29 +401,33 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
 
         {/* Description */}
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-textColor-primary mb-1.5">
-            Project Description & Scope
+          <label
+            htmlFor="project-description"
+            className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
+          >
+            Project Description &amp; Scope
           </label>
           <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3 pt-2.5 pointer-events-none text-textColor-secondary">
+            <div className="absolute inset-y-0 left-0 pl-3 pt-3 pointer-events-none text-ink-muted">
               <FileText className="w-4 h-4" />
             </div>
             <textarea
+              id="project-description"
               name="description"
               rows={4}
               value={formData.description}
               onChange={handleChange}
               placeholder="Detailed project scope, deliverable specifications, key milestones..."
-              className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-cream-border bg-cream/30 focus:outline-none focus:ring-1 focus:ring-forest focus:border-forest"
+              className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum"
             />
           </div>
         </div>
 
-        {/* Buttons */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-cream-border">
+        {/* Actions */}
+        <div className="flex items-center justify-end gap-3 pt-4 border-t border-ivory-border">
           <Link
             href={isEdit ? `/projects/${initialData._id}` : "/projects"}
-            className="px-4 py-2 text-sm font-medium rounded-lg border border-cream-border text-textColor-secondary bg-white hover:bg-cream-dark transition-colors"
+            className="px-4 py-2.5 text-sm font-medium rounded-lg border border-ivory-border text-ink bg-white hover:bg-ivory-hover transition-colors"
           >
             Cancel
           </Link>
@@ -393,14 +435,14 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
           <button
             type="submit"
             disabled={loading}
-            className={`inline-flex items-center gap-2 px-5 py-2 text-sm font-medium rounded-lg bg-forest text-white hover:bg-forest-light transition-colors shadow-sm ${
+            className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg bg-plum text-white hover:bg-plum-light transition-colors shadow-sm ${
               loading ? "opacity-75 cursor-not-allowed" : ""
             }`}
           >
             {loading ? (
               <div className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
             ) : (
-              <Save className="w-4 h-4 text-copper-light" />
+              <Save className="w-4 h-4 text-clay" />
             )}
             <span>{isEdit ? "Update Project" : "Create Project"}</span>
           </button>

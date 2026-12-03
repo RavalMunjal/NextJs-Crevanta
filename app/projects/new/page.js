@@ -1,7 +1,7 @@
 import ProjectForm from "@/components/ProjectForm";
 
 export const metadata = {
-  title: "Create New Project — FreelanceFlow",
+  title: "Create New Project — CREVANTA",
 };
 
 export default function NewProjectPage() {
