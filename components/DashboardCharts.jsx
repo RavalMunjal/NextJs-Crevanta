@@ -20,39 +20,38 @@ export function MonthlyRevenueChart({ data = [] }) {
 
   if (!hasData) {
     return (
-      <div className="flex flex-col items-center justify-center h-64 text-xs text-textColor-secondary border border-dashed border-cream-border rounded-xl bg-cream/20">
+      <div className="flex flex-col items-center justify-center h-64 text-xs text-ink-muted border border-dashed border-ivory-border rounded-xl bg-ivory/40">
         No revenue recorded yet this year.
       </div>
     );
   }
 
-  // Custom Tooltip
-  const CustomTooltip = ({ active, payload, label }) => {
+  function CustomTooltip({ active, payload, label }) {
     if (active && payload && payload.length) {
       return (
-        <div className="bg-forest text-white p-2.5 rounded-lg text-xs shadow-lg border border-forest-light">
-          <p className="font-semibold text-copper-light mb-1">{label}</p>
-          <p className="font-bold">{formatRsPlain(payload[0].value, false)}</p>
+        <div className="bg-plum text-ivory p-2.5 rounded-lg text-xs shadow-lg border border-mauve">
+          <p className="font-semibold text-clay mb-1">{label}</p>
+          <p className="font-heading font-bold">{formatRsPlain(payload[0].value, false)}</p>
         </div>
       );
     }
     return null;
-  };
+  }
 
   return (
     <div className="h-64 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#E4E1D9" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="#E9E2DC" vertical={false} />
           <XAxis
             dataKey="month"
-            stroke="#737B72"
+            stroke="#77717A"
             fontSize={12}
             tickLine={false}
-            axisLine={{ stroke: "#E4E1D9" }}
+            axisLine={{ stroke: "#E9E2DC" }}
           />
           <YAxis
-            stroke="#737B72"
+            stroke="#77717A"
             fontSize={11}
             tickLine={false}
             axisLine={false}
@@ -61,9 +60,9 @@ export function MonthlyRevenueChart({ data = [] }) {
           <Tooltip content={<CustomTooltip />} />
           <Bar
             dataKey="revenue"
-            fill="#173D32"
+            fill="#302735"
             radius={[4, 4, 0, 0]}
-            maxBarSize={38}
+            maxBarSize={36}
           />
         </BarChart>
       </ResponsiveContainer>
@@ -76,8 +75,8 @@ export function ProjectStatusChart({ data = [] }) {
 
   if (!hasData) {
     return (
-      <div className="flex flex-col items-center justify-center h-64 text-xs text-textColor-secondary border border-dashed border-cream-border rounded-xl bg-cream/20">
-        No active projects to display.
+      <div className="flex flex-col items-center justify-center h-64 text-xs text-ink-muted border border-dashed border-ivory-border rounded-xl bg-ivory/40">
+        No projects available to display.
       </div>
     );
   }
@@ -100,13 +99,13 @@ export function ProjectStatusChart({ data = [] }) {
             ))}
           </Pie>
           <Tooltip
-            formatter={(value, name) => [`${value} projects`, name]}
+            formatter={(value, name) => [`${value} project(s)`, name]}
             contentStyle={{
-              backgroundColor: "#173D32",
+              backgroundColor: "#302735",
               borderRadius: "8px",
-              color: "#FFFFFF",
+              color: "#FAF6F0",
               fontSize: "12px",
-              border: "1px solid #477960",
+              border: "1px solid #826C7B",
             }}
           />
           <Legend
@@ -114,7 +113,7 @@ export function ProjectStatusChart({ data = [] }) {
             height={36}
             iconType="circle"
             formatter={(value) => (
-              <span className="text-xs text-textColor-primary font-medium">{value}</span>
+              <span className="text-xs text-ink font-medium">{value}</span>
             )}
           />
         </PieChart>

@@ -5,14 +5,19 @@ import Task from "@/models/Task";
 import Payment from "@/models/Payment";
 import Activity from "@/models/Activity";
 import { jsonResponse } from "@/lib/utils";
-import { buildMonthlyRevenueSeries, buildProjectStatusDistribution } from "@/lib/reports";
+import {
+  buildMonthlyRevenueSeries,
+  buildProjectStatusDistribution,
+  buildClientEarningsList,
+} from "@/lib/reports";
+import { calculateProgress } from "@/lib/calculations";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/dashboard
- * Aggregated dashboard statistics, charts data, and activity feeds
+ * Aggregated dashboard statistics, charts data, task overview, top clients, and activity feed
  */
 export async function GET() {
   try {
@@ -20,15 +25,8 @@ export async function GET() {
 
     const now = new Date();
 
-    // Fetch collections and metrics in parallel
-    const [
-      totalClients,
-      projects,
-      tasks,
-      payments,
-      recentActivities,
-    ] = await Promise.all([
-      Client.countDocuments(),
+    const [clients, projects, tasks, payments, recentActivities] = await Promise.all([
+      Client.find().sort({ createdAt: -1 }),
       Project.find().populate("client", "fullName company email").sort({ createdAt: -1 }),
       Task.find().populate("project", "title").sort({ dueDate: 1 }),
       Payment.find()
@@ -41,12 +39,12 @@ export async function GET() {
       Activity.find().populate("project", "title").sort({ createdAt: -1 }).limit(8),
     ]);
 
-    // Financial calculations
+    // Financial totals (avoiding double counting)
     const totalEarningsPaise = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
     const totalAgreedPaise = projects.reduce((sum, p) => sum + (Number(p.agreedAmount) || 0), 0);
     const outstandingPaise = Math.max(0, totalAgreedPaise - totalEarningsPaise);
 
-    // Project status counts
+    // Project counts
     const activeProjects = projects.filter(
       (p) => p.status === "In Progress" || p.status === "Planning"
     ).length;
@@ -61,7 +59,15 @@ export async function GET() {
       return due < now;
     }).length;
 
-    // Upcoming project deadlines within next 14 days
+    const taskOverview = {
+      total: tasks.length,
+      toDo: tasks.filter((t) => t.status === "To Do").length,
+      inProgress: tasks.filter((t) => t.status === "In Progress").length,
+      completed: tasks.filter((t) => t.status === "Completed").length,
+      completionRate: calculateProgress(tasks),
+    };
+
+    // Upcoming deadlines within next 14 days
     const upcomingDeadlines = projects
       .filter((p) => {
         if (p.status === "Completed" || p.status === "Cancelled" || !p.deadline) return false;
@@ -71,13 +77,13 @@ export async function GET() {
       })
       .slice(0, 5);
 
-    // Chart Series
     const monthlyRevenue = buildMonthlyRevenueSeries(payments);
     const projectStatusDistribution = buildProjectStatusDistribution(projects);
+    const topClients = buildClientEarningsList(clients, projects, payments).slice(0, 5);
 
     return jsonResponse(true, "Dashboard metrics loaded successfully", {
       metrics: {
-        totalClients,
+        totalClients: clients.length,
         totalProjects: projects.length,
         activeProjects,
         completedProjects,
@@ -86,6 +92,8 @@ export async function GET() {
         pendingTasks,
         overdueTasks,
       },
+      taskOverview,
+      topClients,
       charts: {
         monthlyRevenue,
         projectStatusDistribution,
