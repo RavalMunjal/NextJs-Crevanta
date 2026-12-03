@@ -13,6 +13,7 @@ import {
   Flag,
 } from "lucide-react";
 import Loading from "@/components/Loading";
+import ErrorState from "@/components/ErrorState";
 import EmptyState from "@/components/EmptyState";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import TaskForm from "@/components/TaskForm";
@@ -22,6 +23,7 @@ export default function TasksPage() {
   const [tasks, setTasks] = useState([]);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
 
   // Filters
   const [search, setSearch] = useState("");
@@ -40,6 +42,7 @@ export default function TasksPage() {
   const getTasks = useCallback(async () => {
     try {
       setLoading(true);
+      setApiError("");
       const params = new URLSearchParams();
       if (search.trim()) params.set("search", search.trim());
       if (selectedProject) params.set("project", selectedProject);
@@ -50,14 +53,16 @@ export default function TasksPage() {
       const res = await fetch(`/api/tasks?${params.toString()}`);
       const result = await res.json();
 
-      if (result.success) {
-        setTasks(result.data || []);
-      } else {
-        toast.error(result.message || "Failed to load tasks");
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Failed to load tasks");
       }
+
+      setTasks(result.data || []);
     } catch (err) {
       console.error("Fetch tasks error:", err);
-      toast.error("Could not connect to database");
+      const message = err.message || "Could not connect to database";
+      setApiError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -312,6 +317,12 @@ export default function TasksPage() {
       {/* Kanban Board */}
       {loading ? (
         <Loading message="Loading tasks and milestones..." />
+      ) : apiError ? (
+        <ErrorState
+          title="Unable to Load Tasks"
+          message={apiError}
+          onRetry={getTasks}
+        />
       ) : filteredTasks.length === 0 ? (
         <EmptyState
           icon={CheckSquare}

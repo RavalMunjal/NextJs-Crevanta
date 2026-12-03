@@ -17,12 +17,14 @@ import {
 } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
 import Loading from "@/components/Loading";
+import ErrorState from "@/components/ErrorState";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { formatINR } from "@/lib/calculations";
 
 export default function ClientsPage() {
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -31,6 +33,7 @@ export default function ClientsPage() {
   const getClients = useCallback(async (searchTerm = "", filterType = "all") => {
     try {
       setLoading(true);
+      setApiError("");
       const params = new URLSearchParams();
       if (searchTerm.trim()) params.set("search", searchTerm.trim());
       if (filterType && filterType !== "all") params.set("filter", filterType);
@@ -38,14 +41,16 @@ export default function ClientsPage() {
       const res = await fetch(`/api/clients?${params.toString()}`);
       const result = await res.json();
 
-      if (result.success) {
-        setClients(result.data || []);
-      } else {
-        toast.error(result.message || "Failed to load clients");
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Failed to load clients");
       }
+
+      setClients(result.data || []);
     } catch (err) {
       console.error("Fetch clients error:", err);
-      toast.error("Failed to connect to the server");
+      const message = err.message || "Failed to connect to the server";
+      setApiError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -139,10 +144,16 @@ export default function ClientsPage() {
       {/* Content */}
       {loading ? (
         <Loading message="Loading client directory..." />
+      ) : apiError ? (
+        <ErrorState
+          title="Unable to Load Clients"
+          message={apiError}
+          onRetry={() => getClients(search, filter)}
+        />
       ) : clients.length === 0 ? (
         <EmptyState
           icon={Users}
-          title={search || filter !== "all" ? "No matching clients found" : "No clients yet"}
+          title={search || filter !== "all" ? "No matching clients found" : "No clients added yet."}
           description={
             search || filter !== "all"
               ? "Try clearing your search or changing the client filter."

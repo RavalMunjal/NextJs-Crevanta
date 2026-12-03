@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
 import Loading from "@/components/Loading";
+import ErrorState from "@/components/ErrorState";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ProgressBar from "@/components/ProgressBar";
 import {
@@ -29,6 +30,7 @@ export default function ProjectsPage() {
   const [projects, setProjects] = useState([]);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
 
   const [viewMode, setViewMode] = useState("grid");
   const [search, setSearch] = useState("");
@@ -43,6 +45,7 @@ export default function ProjectsPage() {
   const getProjects = useCallback(async () => {
     try {
       setLoading(true);
+      setApiError("");
       const params = new URLSearchParams();
       if (search.trim()) params.set("search", search.trim());
       if (selectedClient) params.set("client", selectedClient);
@@ -53,14 +56,16 @@ export default function ProjectsPage() {
       const res = await fetch(`/api/projects?${params.toString()}`);
       const result = await res.json();
 
-      if (result.success) {
-        setProjects(result.data || []);
-      } else {
-        toast.error(result.message || "Failed to load projects");
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Failed to load projects");
       }
+
+      setProjects(result.data || []);
     } catch (err) {
       console.error("Fetch projects error:", err);
-      toast.error("Could not connect to database");
+      const message = err.message || "Could not connect to database";
+      setApiError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -232,10 +237,16 @@ export default function ProjectsPage() {
       {/* Main Content */}
       {loading ? (
         <Loading message="Loading projects..." />
+      ) : apiError ? (
+        <ErrorState
+          title="Unable to Load Projects"
+          message={apiError}
+          onRetry={getProjects}
+        />
       ) : projects.length === 0 ? (
         <EmptyState
           icon={Briefcase}
-          title="No projects found"
+          title="No projects created yet."
           description={
             search || selectedClient || selectedStatus || selectedPriority
               ? "No projects match your active filters. Try resetting filters."

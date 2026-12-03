@@ -21,7 +21,7 @@ export function MonthlyRevenueChart({ data = [] }) {
   if (!hasData) {
     return (
       <div className="flex flex-col items-center justify-center h-64 text-xs text-ink-muted border border-dashed border-ivory-border rounded-xl bg-ivory/40">
-        No revenue recorded yet this year.
+        No revenue data available.
       </div>
     );
   }
@@ -76,7 +76,7 @@ export function ProjectStatusChart({ data = [] }) {
   if (!hasData) {
     return (
       <div className="flex flex-col items-center justify-center h-64 text-xs text-ink-muted border border-dashed border-ivory-border rounded-xl bg-ivory/40">
-        No projects available to display.
+        No projects created yet.
       </div>
     );
   }

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import StatCard from "@/components/StatCard";
 import Loading from "@/components/Loading";
+import ErrorState from "@/components/ErrorState";
 import ProgressBar from "@/components/ProgressBar";
 import { MonthlyRevenueChart, ProjectStatusChart } from "@/components/DashboardCharts";
 import TaskForm from "@/components/TaskForm";
@@ -30,6 +31,7 @@ import { formatINR } from "@/lib/calculations";
 export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
 
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
@@ -37,17 +39,20 @@ export default function DashboardPage() {
   async function fetchDashboardData() {
     try {
       setLoading(true);
+      setApiError("");
       const res = await fetch("/api/dashboard");
       const result = await res.json();
 
-      if (result.success) {
-        setData(result.data);
-      } else {
-        toast.error(result.message || "Failed to load dashboard data");
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Failed to load dashboard data");
       }
+
+      setData(result.data);
     } catch (err) {
       console.error("Dashboard error:", err);
-      toast.error("Could not connect to database");
+      const message = err.message || "Could not connect to database";
+      setApiError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -59,6 +64,16 @@ export default function DashboardPage() {
 
   if (loading) {
     return <Loading message="Loading CREVANTA command center..." />;
+  }
+
+  if (apiError || !data) {
+    return (
+      <ErrorState
+        title="Dashboard Data Unavailable"
+        message={apiError || "Failed to load dashboard records from MongoDB."}
+        onRetry={fetchDashboardData}
+      />
+    );
   }
 
   const metrics = data?.metrics || {
@@ -323,7 +338,7 @@ export default function DashboardPage() {
 
           {topClients.length === 0 ? (
             <div className="p-6 text-center text-xs text-ink-muted">
-              No client revenue recorded yet.
+              No clients added yet.
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -368,7 +383,7 @@ export default function DashboardPage() {
 
           {recentProjects.length === 0 ? (
             <div className="p-8 text-center text-xs text-ink-muted">
-              No projects added yet. Click &quot;Create Project&quot; to begin.
+              No projects created yet.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -549,7 +564,7 @@ export default function DashboardPage() {
 
             {recentActivities.length === 0 ? (
               <div className="p-8 text-center text-xs text-ink-muted">
-                No recent activity logged yet.
+                No activity available.
               </div>
             ) : (
               <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">

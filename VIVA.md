@@ -146,8 +146,8 @@ This guide explains the complete **CREVANTA** project in simple English so any S
 **Q40: How did you load the three brand fonts?**
 > A: Using `next/font/google` in `app/layout.js` for `Sora`, `Plus Jakarta Sans`, and `IBM Plex Mono`, exposed as CSS variables and wired into `tailwind.config.js`.
 
-**Q41: How does the demo seed script protect existing data?**
-> A: `scripts/seed.js` checks `Client.countDocuments()` first and skips seeding if records already exist, unless the `--reset` flag is explicitly passed.
+**Q41: Does CREVANTA use any dummy data or auto-seeding?**
+> A: No. All demo/seed scripts are removed so the application starts with zero records on an empty MongoDB database, and every client, project, task, deliverable, and payment is created manually by the user and persisted in MongoDB.
 
 **Q42: How do you deploy CREVANTA to Vercel?**
 > A: Push the code to GitHub, connect the repo in Vercel, set `MONGODB_URI` in Vercel Environment Variables, allow access in MongoDB Atlas Network Access, and trigger the build.

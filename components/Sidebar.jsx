@@ -97,16 +97,16 @@ export default function Sidebar({ isOpen, onClose }) {
           })}
         </nav>
 
-        {/* Educational Demo Notice Footer */}
+        {/* Workspace Footer */}
         <div className="p-4 mx-3 mb-4 rounded-xl bg-plum-dark border border-plum-light">
           <div className="flex items-center gap-2 mb-1">
             <span className="w-2 h-2 rounded-full bg-clay flex-shrink-0" />
             <span className="text-xs font-semibold text-white">
-              Educational Demo
+              CREVANTA Workspace
             </span>
           </div>
           <p className="text-[11px] text-mauve-light leading-relaxed">
-            CREVANTA workspace for academic demonstration. Use fictional records only.
+            Client, project, milestone, deliverable &amp; payment management.
           </p>
         </div>
       </aside>

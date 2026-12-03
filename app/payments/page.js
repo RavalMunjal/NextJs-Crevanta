@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import Loading from "@/components/Loading";
+import ErrorState from "@/components/ErrorState";
 import EmptyState from "@/components/EmptyState";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import PaymentForm from "@/components/PaymentForm";
@@ -23,6 +24,7 @@ export default function PaymentsPage() {
   const [projects, setProjects] = useState([]);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
 
   // Search & Filters
   const [search, setSearch] = useState("");
@@ -42,6 +44,7 @@ export default function PaymentsPage() {
   const getPayments = useCallback(async () => {
     try {
       setLoading(true);
+      setApiError("");
       const params = new URLSearchParams();
       if (search.trim()) params.set("search", search.trim());
       if (selectedProject) params.set("project", selectedProject);
@@ -54,14 +57,16 @@ export default function PaymentsPage() {
       const res = await fetch(`/api/payments?${params.toString()}`);
       const result = await res.json();
 
-      if (result.success) {
-        setPayments(result.data || []);
-      } else {
-        toast.error(result.message || "Failed to load payments");
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Failed to load payments");
       }
+
+      setPayments(result.data || []);
     } catch (err) {
       console.error("Fetch payments error:", err);
-      toast.error("Could not connect to database");
+      const message = err.message || "Could not connect to database";
+      setApiError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -282,10 +287,16 @@ export default function PaymentsPage() {
       {/* Table */}
       {loading ? (
         <Loading message="Loading payment ledger..." />
+      ) : apiError ? (
+        <ErrorState
+          title="Unable to Load Payments"
+          message={apiError}
+          onRetry={getPayments}
+        />
       ) : payments.length === 0 ? (
         <EmptyState
           icon={CreditCard}
-          title="No payments recorded"
+          title="No payments recorded yet."
           description="Record your first payment to track earnings, update balances, and download receipts."
           actionText="Record Payment"
           onAction={() => {

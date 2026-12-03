@@ -11,6 +11,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import Loading from "@/components/Loading";
+import ErrorState from "@/components/ErrorState";
 import {
   BarChart,
   Bar,
@@ -36,6 +37,7 @@ export default function ReportsPage() {
   const [data, setData] = useState(null);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
 
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -45,6 +47,7 @@ export default function ReportsPage() {
   const fetchReport = useCallback(async () => {
     try {
       setLoading(true);
+      setApiError("");
       const params = new URLSearchParams();
       if (startDate) params.set("startDate", startDate);
       if (endDate) params.set("endDate", endDate);
@@ -54,14 +57,16 @@ export default function ReportsPage() {
       const res = await fetch(`/api/reports?${params.toString()}`);
       const result = await res.json();
 
-      if (result.success) {
-        setData(result.data);
-      } else {
-        toast.error(result.message || "Failed to load report analytics");
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Failed to load report analytics");
       }
+
+      setData(result.data);
     } catch (err) {
       console.error("Fetch report error:", err);
-      toast.error("Could not connect to database");
+      const message = err.message || "Could not connect to database";
+      setApiError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -116,6 +121,16 @@ export default function ReportsPage() {
 
   if (loading && !data) {
     return <Loading message="Generating CREVANTA financial analytics..." />;
+  }
+
+  if (apiError && !data) {
+    return (
+      <ErrorState
+        title="Unable to Load Reports"
+        message={apiError}
+        onRetry={fetchReport}
+      />
+    );
   }
 
   const summary = data?.summary || {
@@ -347,7 +362,7 @@ export default function ReportsPage() {
           <div className="h-64 w-full">
             {charts.monthlyRevenue.every((m) => m.revenue === 0) ? (
               <div className="flex items-center justify-center h-full text-xs text-ink-muted border border-dashed border-ivory-border rounded-lg">
-                No payment data matches the selected filters.
+                No revenue data available.
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">

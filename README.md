@@ -102,7 +102,6 @@ freelance-flow/
 |-- components/               # Simple functional React components & modals
 |-- lib/                      # MongoDB connection, calculations, concurrency helper, PDF/CSV exports
 |-- models/                   # Mongoose schemas (Client, Project, Task, Deliverable, Payment, Activity)
-|-- scripts/seed.js           # Optional demo data seeder
 |-- tests/                    # Calculation, validation, and workflow tests
 |-- PROJECT_AUDIT.md          # Pre-upgrade audit of FreelanceFlow
 |-- CODE_EXPLANATION.md       # Beginner-friendly walkthrough of important files
@@ -163,18 +162,12 @@ freelance-flow/
    NEXT_PUBLIC_APP_URL=http://localhost:3000
    ```
 
-4. **Seed Optional Demo Data**:
-   ```bash
-   npm run seed
-   ```
-   (Pass `npm run seed -- --reset` to replace existing demo data.)
-
-5. **Run Development Server**:
+4. **Run Development Server**:
    ```bash
    npm run dev
    ```
 
-6. **Run Tests, Lint & Production Build**:
+5. **Run Tests, Lint & Production Build**:
    ```bash
    npm run lint
    node tests/calculations.test.js
@@ -195,11 +188,12 @@ freelance-flow/
 
 ---
 
-## Project Limitations (Educational Demo)
+## Security & Project Limitations
 
-- Authentication and user login/registration are intentionally omitted per the official college guidelines.
-- Payments are recorded manually (no live payment gateway integration).
-- Intended for fictional academic demonstration records only.
+- **No Authentication**: User login, registration, JWT, and role-based access control are intentionally not implemented per the official Semester 3 college project guidelines. Anyone who can access a deployed URL can view or edit records.
+- **Public Deployment Warning**: Do not store real confidential client or financial data on a public Vercel deployment without adding authentication.
+- **Manual Payment Tracking**: Payments are recorded manually (no live payment gateway integration).
+- **100% Manual Data Entry**: No auto-seeding runs on startup or deployment; all application records are created manually via the UI forms and stored permanently in MongoDB.
 
 ---
 

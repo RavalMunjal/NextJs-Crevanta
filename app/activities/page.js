@@ -5,6 +5,7 @@ import Link from "next/link";
 import toast from "react-hot-toast";
 import { Clock, Filter } from "lucide-react";
 import Loading from "@/components/Loading";
+import ErrorState from "@/components/ErrorState";
 import EmptyState from "@/components/EmptyState";
 import { formatDate } from "@/lib/utils";
 
@@ -12,12 +13,14 @@ export default function ActivitiesPage() {
   const [activities, setActivities] = useState([]);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
   const [selectedProject, setSelectedProject] = useState("");
   const [selectedType, setSelectedType] = useState("");
 
   const getActivities = useCallback(async () => {
     try {
       setLoading(true);
+      setApiError("");
       const params = new URLSearchParams();
       if (selectedProject) params.set("project", selectedProject);
       if (selectedType) params.set("type", selectedType);
@@ -25,14 +28,16 @@ export default function ActivitiesPage() {
       const res = await fetch(`/api/activities?${params.toString()}`);
       const result = await res.json();
 
-      if (result.success) {
-        setActivities(result.data || []);
-      } else {
-        toast.error(result.message || "Failed to load activity history");
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Failed to load activity history");
       }
+
+      setActivities(result.data || []);
     } catch (err) {
       console.error("Fetch activities error:", err);
-      toast.error("Could not connect to database");
+      const message = err.message || "Could not connect to database";
+      setApiError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -110,10 +115,16 @@ export default function ActivitiesPage() {
 
       {loading ? (
         <Loading message="Loading activity history..." />
+      ) : apiError ? (
+        <ErrorState
+          title="Unable to Load Activity History"
+          message={apiError}
+          onRetry={getActivities}
+        />
       ) : activities.length === 0 ? (
         <EmptyState
           icon={Clock}
-          title="No activity logged yet"
+          title="No activity available."
           description="Actions such as creating clients, updating projects, completing tasks, or recording payments appear here."
           actionText="Go to Dashboard"
           actionHref="/"

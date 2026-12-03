@@ -9,8 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node tests/workflow.test.js",
-    "seed": "node scripts/seed.js"
+    "test": "node tests/workflow.test.js"
   },
   "dependencies": {
     "jspdf": "^4.2.1",

@@ -18,6 +18,7 @@ import {
   Clock,
 } from "lucide-react";
 import Loading from "@/components/Loading";
+import ErrorState from "@/components/ErrorState";
 import EmptyState from "@/components/EmptyState";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DeliverableForm from "@/components/DeliverableForm";
@@ -27,6 +28,7 @@ export default function DeliverablesPage() {
   const [deliverables, setDeliverables] = useState([]);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
 
   const [search, setSearch] = useState("");
   const [selectedProject, setSelectedProject] = useState("");
@@ -54,6 +56,7 @@ export default function DeliverablesPage() {
   const getDeliverables = useCallback(async () => {
     try {
       setLoading(true);
+      setApiError("");
       const params = new URLSearchParams();
       if (search.trim()) params.set("search", search.trim());
       if (selectedProject) params.set("project", selectedProject);
@@ -62,14 +65,16 @@ export default function DeliverablesPage() {
       const res = await fetch(`/api/deliverables?${params.toString()}`);
       const result = await res.json();
 
-      if (result.success) {
-        setDeliverables(result.data || []);
-      } else {
-        toast.error(result.message || "Failed to load deliverables");
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Failed to load deliverables");
       }
+
+      setDeliverables(result.data || []);
     } catch (err) {
       console.error("Fetch deliverables error:", err);
-      toast.error("Could not connect to database");
+      const message = err.message || "Could not connect to database";
+      setApiError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -288,6 +293,12 @@ export default function DeliverablesPage() {
       {/* Deliverables Table */}
       {loading ? (
         <Loading message="Loading deliverables..." />
+      ) : apiError ? (
+        <ErrorState
+          title="Unable to Load Deliverables"
+          message={apiError}
+          onRetry={getDeliverables}
+        />
       ) : deliverables.length === 0 ? (
         <EmptyState
           icon={FileCheck}
