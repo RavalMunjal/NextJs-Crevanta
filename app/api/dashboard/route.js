@@ -4,7 +4,7 @@ import Project from "@/models/Project";
 import Task from "@/models/Task";
 import Payment from "@/models/Payment";
 import Activity from "@/models/Activity";
-import { jsonResponse } from "@/lib/utils";
+import { jsonResponse, isOverdue } from "@/lib/utils";
 import {
   buildMonthlyRevenueSeries,
   buildProjectStatusDistribution,
@@ -15,49 +15,50 @@ import { calculateProgress } from "@/lib/calculations";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/**
- * GET /api/dashboard
- * Aggregated dashboard statistics, charts data, task overview, top clients, and activity feed
- */
+// GET /api/dashboard - Fetch dashboard stats, charts, and recent records
 export async function GET() {
   try {
     await connectToDatabase();
 
-    const now = new Date();
+    const clients = await Client.find().sort({ createdAt: -1 });
+    const projects = await Project.find()
+      .populate("client", "fullName company email")
+      .sort({ createdAt: -1 });
+    const tasks = await Task.find().populate("project", "title").sort({ dueDate: 1 });
+    const payments = await Payment.find()
+      .populate({
+        path: "project",
+        select: "title agreedAmount client",
+        populate: { path: "client", select: "fullName" },
+      })
+      .sort({ paymentDate: -1 });
+    const recentActivities = await Activity.find()
+      .populate("project", "title")
+      .sort({ createdAt: -1 })
+      .limit(8);
 
-    const [clients, projects, tasks, payments, recentActivities] = await Promise.all([
-      Client.find().sort({ createdAt: -1 }),
-      Project.find().populate("client", "fullName company email").sort({ createdAt: -1 }),
-      Task.find().populate("project", "title").sort({ dueDate: 1 }),
-      Payment.find()
-        .populate({
-          path: "project",
-          select: "title agreedAmount client",
-          populate: { path: "client", select: "fullName" },
-        })
-        .sort({ paymentDate: -1 }),
-      Activity.find().populate("project", "title").sort({ createdAt: -1 }).limit(8),
-    ]);
+    // Sum total earnings and total agreed amount
+    let totalEarningsPaise = 0;
+    for (const pmt of payments) {
+      totalEarningsPaise += Number(pmt.amount) || 0;
+    }
 
-    // Financial totals (avoiding double counting)
-    const totalEarningsPaise = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-    const totalAgreedPaise = projects.reduce((sum, p) => sum + (Number(p.agreedAmount) || 0), 0);
+    let totalAgreedPaise = 0;
+    for (const proj of projects) {
+      totalAgreedPaise += Number(proj.agreedAmount) || 0;
+    }
+
     const outstandingPaise = Math.max(0, totalAgreedPaise - totalEarningsPaise);
 
-    // Project counts
+    // Count project statuses
     const activeProjects = projects.filter(
       (p) => p.status === "In Progress" || p.status === "Planning"
     ).length;
     const completedProjects = projects.filter((p) => p.status === "Completed").length;
 
-    // Task counts
+    // Count task statuses
     const pendingTasks = tasks.filter((t) => t.status !== "Completed").length;
-    const overdueTasks = tasks.filter((t) => {
-      if (t.status === "Completed" || !t.dueDate) return false;
-      const due = new Date(t.dueDate);
-      due.setHours(23, 59, 59, 999);
-      return due < now;
-    }).length;
+    const overdueTasks = tasks.filter((t) => isOverdue(t.dueDate, t.status)).length;
 
     const taskOverview = {
       total: tasks.length,
@@ -67,12 +68,12 @@ export async function GET() {
       completionRate: calculateProgress(tasks),
     };
 
-    // Upcoming deadlines within next 14 days
+    // Find deadlines within next 14 days
+    const now = new Date();
     const upcomingDeadlines = projects
       .filter((p) => {
         if (p.status === "Completed" || p.status === "Cancelled" || !p.deadline) return false;
-        const d = new Date(p.deadline);
-        const diffDays = (d - now) / (1000 * 60 * 60 * 24);
+        const diffDays = (new Date(p.deadline) - now) / (1000 * 60 * 60 * 24);
         return diffDays >= -1 && diffDays <= 14;
       })
       .slice(0, 5);
@@ -94,10 +95,7 @@ export async function GET() {
       },
       taskOverview,
       topClients,
-      charts: {
-        monthlyRevenue,
-        projectStatusDistribution,
-      },
+      charts: { monthlyRevenue, projectStatusDistribution },
       recentProjects: projects.slice(0, 5),
       recentPayments: payments.slice(0, 5),
       recentActivities,
@@ -105,6 +103,6 @@ export async function GET() {
     });
   } catch (error) {
     console.error("GET /api/dashboard error:", error);
-    return jsonResponse(false, error.message || "Failed to load dashboard statistics", null, 500);
+    return jsonResponse(false, error.message || "Failed to load dashboard", null, 500);
   }
 }

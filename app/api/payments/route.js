@@ -12,10 +12,7 @@ export const dynamic = "force-dynamic";
 const ALLOWED_METHODS = ["Cash", "UPI", "Bank Transfer", "Card", "Other"];
 const ALLOWED_TYPES = ["Advance", "Partial", "Final"];
 
-/**
- * GET /api/payments
- * List payment records with search, project, client, method, type, and date range filters
- */
+// GET /api/payments - List payments with search and filters
 export async function GET(request) {
   try {
     await connectToDatabase();
@@ -30,24 +27,13 @@ export async function GET(request) {
     const endDate = searchParams.get("endDate") || "";
 
     const query = {};
-
-    if (projectId && mongoose.Types.ObjectId.isValid(projectId)) {
-      query.project = projectId;
-    }
-
-    if (method && ALLOWED_METHODS.includes(method)) {
-      query.paymentMethod = method;
-    }
-
-    if (type && ALLOWED_TYPES.includes(type)) {
-      query.paymentType = type;
-    }
+    if (projectId && mongoose.Types.ObjectId.isValid(projectId)) query.project = projectId;
+    if (method && ALLOWED_METHODS.includes(method)) query.paymentMethod = method;
+    if (type && ALLOWED_TYPES.includes(type)) query.paymentType = type;
 
     if (startDate || endDate) {
       query.paymentDate = {};
-      if (startDate) {
-        query.paymentDate.$gte = new Date(startDate);
-      }
+      if (startDate) query.paymentDate.$gte = new Date(startDate);
       if (endDate) {
         const end = new Date(endDate);
         end.setHours(23, 59, 59, 999);
@@ -59,28 +45,24 @@ export async function GET(request) {
       .populate({
         path: "project",
         select: "title agreedAmount client status",
-        populate: {
-          path: "client",
-          select: "fullName company email",
-        },
+        populate: { path: "client", select: "fullName company email" },
       })
       .sort({ paymentDate: -1, createdAt: -1 });
 
     if (clientId && mongoose.Types.ObjectId.isValid(clientId)) {
-      payments = payments.filter((p) => {
-        const cId = p.project?.client?._id?.toString() || p.project?.client?.toString();
-        return cId === clientId;
-      });
+      payments = payments.filter(
+        (p) => String(p.project?.client?._id || p.project?.client) === clientId
+      );
     }
 
     if (search.trim()) {
-      const term = search.trim().toLowerCase();
+      const text = search.trim().toLowerCase();
       payments = payments.filter((p) => {
-        const refMatch = (p.referenceNumber || "").toLowerCase().includes(term);
-        const notesMatch = (p.notes || "").toLowerCase().includes(term);
-        const projectMatch = (p.project?.title || "").toLowerCase().includes(term);
-        const clientMatch = (p.project?.client?.fullName || "").toLowerCase().includes(term);
-        return refMatch || notesMatch || projectMatch || clientMatch;
+        const ref = (p.referenceNumber || "").toLowerCase();
+        const notes = (p.notes || "").toLowerCase();
+        const proj = (p.project?.title || "").toLowerCase();
+        const client = (p.project?.client?.fullName || "").toLowerCase();
+        return ref.includes(text) || notes.includes(text) || proj.includes(text) || client.includes(text);
       });
     }
 
@@ -91,24 +73,13 @@ export async function GET(request) {
   }
 }
 
-/**
- * POST /api/payments
- * Record a payment with concurrency-safe balance validation (prevents overpayments)
- */
+// POST /api/payments - Record a new payment safely
 export async function POST(request) {
   try {
     await connectToDatabase();
 
     const body = await request.json();
-    const {
-      project,
-      amount,
-      paymentDate,
-      paymentMethod,
-      paymentType,
-      referenceNumber,
-      notes,
-    } = body;
+    const { project, amount, paymentDate, paymentMethod, paymentType, referenceNumber, notes } = body;
 
     if (!project || !mongoose.Types.ObjectId.isValid(project)) {
       return jsonResponse(false, "Valid project reference is required", null, 400);
@@ -135,12 +106,7 @@ export async function POST(request) {
     }
 
     const paymentAmountPaise = rupeesToPaise(amountRupees);
-    if (paymentAmountPaise <= 0) {
-      return jsonResponse(false, "Payment amount must be greater than zero", null, 400);
-    }
-
-    // Use atomic transaction / serialized lock to prevent concurrent overpayments
-    const newPayment = await createPaymentSafely({
+    const saved = await createPaymentSafely({
       projectId: project,
       amountPaise: paymentAmountPaise,
       paymentDate: parsedDate,
@@ -150,6 +116,11 @@ export async function POST(request) {
       notes: (notes || "").trim(),
     });
 
+    if (!saved.ok) {
+      return jsonResponse(false, saved.message, null, saved.status);
+    }
+
+    const newPayment = saved.payment;
     await newPayment.populate({
       path: "project",
       select: "title agreedAmount client status",
@@ -166,7 +137,6 @@ export async function POST(request) {
     return jsonResponse(true, "Payment recorded successfully", newPayment, 201);
   } catch (error) {
     console.error("POST /api/payments error:", error);
-    const status = error.status || 500;
-    return jsonResponse(false, error.message || "Failed to record payment", null, status);
+    return jsonResponse(false, error.message || "Failed to record payment", null, 500);
   }
 }

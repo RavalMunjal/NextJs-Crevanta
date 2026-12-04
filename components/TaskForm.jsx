@@ -2,8 +2,13 @@
 
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
-import { Save, X, CheckSquare, Briefcase } from "lucide-react";
+import { Save, X } from "lucide-react";
 import { formatDateForInput } from "@/lib/utils";
+
+const inputClass =
+  "w-full px-3 py-2 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20";
+const labelClass =
+  "block text-xs font-semibold uppercase tracking-wider text-ink mb-1";
 
 export default function TaskForm({
   isOpen,
@@ -13,75 +18,58 @@ export default function TaskForm({
   preselectedProjectId = "",
 }) {
   const isEdit = Boolean(initialData);
-
   const [projects, setProjects] = useState([]);
-  const [loadingProjects, setLoadingProjects] = useState(true);
-
-  const [formData, setFormData] = useState({
-    project: initialData?.project?._id || initialData?.project || preselectedProjectId || "",
-    title: initialData?.title || "",
-    description: initialData?.description || "",
-    type: initialData?.type || "Task",
-    priority: initialData?.priority || "Medium",
-    dueDate: initialData?.dueDate ? formatDateForInput(initialData.dueDate) : "",
-    status: initialData?.status || "To Do",
-  });
-
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
-  useEffect(() => {
-    if (isOpen) {
-      setFormData({
-        project: initialData?.project?._id || initialData?.project || preselectedProjectId || "",
-        title: initialData?.title || "",
-        description: initialData?.description || "",
-        type: initialData?.type || "Task",
-        priority: initialData?.priority || "Medium",
-        dueDate: initialData?.dueDate ? formatDateForInput(initialData.dueDate) : "",
-        status: initialData?.status || "To Do",
-      });
-      setErrors({});
-    }
-  }, [isOpen, initialData, preselectedProjectId]);
+  const [formData, setFormData] = useState({
+    project: "",
+    title: "",
+    description: "",
+    type: "Task",
+    priority: "Medium",
+    dueDate: "",
+    status: "To Do",
+  });
 
   useEffect(() => {
+    if (!isOpen) return;
+
+    setFormData({
+      project: initialData?.project?._id || initialData?.project || preselectedProjectId || "",
+      title: initialData?.title || "",
+      description: initialData?.description || "",
+      type: initialData?.type || "Task",
+      priority: initialData?.priority || "Medium",
+      dueDate: initialData?.dueDate ? formatDateForInput(initialData.dueDate) : "",
+      status: initialData?.status || "To Do",
+    });
+    setErrors({});
+
     async function loadProjects() {
       try {
         const res = await fetch("/api/projects");
         const result = await res.json();
-        if (result.success) {
-          setProjects(result.data || []);
-        }
+        if (result.success) setProjects(result.data || []);
       } catch (err) {
-        console.error("Failed to load projects for task form:", err);
-      } finally {
-        setLoadingProjects(false);
+        console.error("Failed to load projects:", err);
       }
     }
-    if (isOpen) {
-      loadProjects();
-    }
-  }, [isOpen]);
+    loadProjects();
+  }, [isOpen, initialData, preselectedProjectId]);
 
   if (!isOpen) return null;
 
   function handleChange(e) {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-    if (errors[name]) {
-      setErrors((prev) => ({ ...prev, [name]: "" }));
-    }
+    setFormData({ ...formData, [name]: value });
+    if (errors[name]) setErrors({ ...errors, [name]: "" });
   }
 
   function validateForm() {
     const newErrors = {};
-    if (!formData.title.trim()) {
-      newErrors.title = "Task title is required";
-    }
-    if (!formData.project) {
-      newErrors.project = "Please select an associated project";
-    }
+    if (!formData.title.trim()) newErrors.title = "Task title is required";
+    if (!formData.project) newErrors.project = "Please select a project";
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   }
@@ -96,7 +84,6 @@ export default function TaskForm({
     }
 
     setLoading(true);
-
     try {
       const url = isEdit ? `/api/tasks/${initialData._id}` : "/api/tasks";
       const method = isEdit ? "PATCH" : "POST";
@@ -106,91 +93,64 @@ export default function TaskForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
-
       const result = await res.json();
 
       if (!res.ok || !result.success) {
         throw new Error(result.message || "Failed to save task");
       }
 
-      toast.success(isEdit ? "Task updated!" : "Task created successfully!");
+      toast.success(isEdit ? "Task updated!" : "Task added!");
       if (onSuccess) onSuccess();
       onClose();
     } catch (err) {
-      console.error("Task submit error:", err);
-      toast.error(err.message || "An error occurred");
+      toast.error(err.message || "Failed to save task");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-      <div className="relative w-full max-w-lg bg-white rounded-xl shadow-2xl border border-ivory-border p-6 overflow-y-auto max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+      <div className="relative w-full max-w-lg bg-white rounded-xl shadow-xl border border-ivory-border p-6 max-h-[92vh] overflow-y-auto">
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close task form"
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-ivory-hover transition-colors"
+          aria-label="Close modal"
+          className="absolute top-4 right-4 p-1.5 rounded-lg text-ink-muted hover:bg-ivory-hover"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <div className="flex items-center gap-2.5 mb-5 pb-3 border-b border-ivory-border">
-          <div className="p-2 rounded-lg bg-plum/10 text-plum">
-            <CheckSquare className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="font-heading text-lg font-bold text-plum">
-              {isEdit ? "Edit Task / Milestone" : "Add Task or Milestone"}
-            </h3>
-            <p className="text-xs text-ink-muted">
-              Break down project deliverables and automatically track progress.
-            </p>
-          </div>
-        </div>
+        <h3 className="font-heading text-lg font-bold text-plum mb-4">
+          {isEdit ? "Edit Task / Milestone" : "Add Task or Milestone"}
+        </h3>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Associated Project */}
           <div>
-            <label
-              htmlFor="task-project"
-              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
-            >
+            <label htmlFor="task-project" className={labelClass}>
               Project <span className="text-crimson">*</span>
             </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
-                <Briefcase className="w-4 h-4" />
-              </div>
-              <select
-                id="task-project"
-                name="project"
-                required
-                value={formData.project}
-                onChange={handleChange}
-                disabled={loadingProjects || Boolean(preselectedProjectId && !isEdit)}
-                className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 ${
-                  errors.project ? "border-crimson" : "border-ivory-border"
-                }`}
-              >
-                <option value="">-- Select Project --</option>
-                {projects.map((p) => (
-                  <option key={p._id} value={p._id}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              id="task-project"
+              name="project"
+              required
+              value={formData.project}
+              onChange={handleChange}
+              disabled={Boolean(preselectedProjectId && !isEdit)}
+              className={inputClass}
+            >
+              <option value="">-- Select Project --</option>
+              {projects.map((p) => (
+                <option key={p._id} value={p._id}>
+                  {p.title}
+                </option>
+              ))}
+            </select>
             {errors.project && <p className="text-xs text-crimson mt-1">{errors.project}</p>}
           </div>
 
-          {/* Title */}
           <div>
-            <label
-              htmlFor="task-title"
-              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
-            >
+            <label htmlFor="task-title" className={labelClass}>
               Title <span className="text-crimson">*</span>
             </label>
             <input
@@ -200,49 +160,28 @@ export default function TaskForm({
               required
               value={formData.title}
               onChange={handleChange}
-              placeholder="e.g. Design homepage wireframes"
-              className={`w-full px-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 ${
-                errors.title ? "border-crimson" : "border-ivory-border"
-              }`}
+              placeholder="e.g. Design homepage layout"
+              className={inputClass}
             />
             {errors.title && <p className="text-xs text-crimson mt-1">{errors.title}</p>}
           </div>
 
-          {/* Type & Priority */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label
-                htmlFor="task-type"
-                className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
-              >
+              <label htmlFor="task-type" className={labelClass}>
                 Type
               </label>
-              <select
-                id="task-type"
-                name="type"
-                value={formData.type}
-                onChange={handleChange}
-                className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20"
-              >
-                <option value="Task">Standard Task</option>
-                <option value="Milestone">Key Milestone</option>
+              <select id="task-type" name="type" value={formData.type} onChange={handleChange} className={inputClass}>
+                <option value="Task">Task</option>
+                <option value="Milestone">Milestone</option>
               </select>
             </div>
 
             <div>
-              <label
-                htmlFor="task-priority"
-                className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
-              >
+              <label htmlFor="task-priority" className={labelClass}>
                 Priority
               </label>
-              <select
-                id="task-priority"
-                name="priority"
-                value={formData.priority}
-                onChange={handleChange}
-                className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20"
-              >
+              <select id="task-priority" name="priority" value={formData.priority} onChange={handleChange} className={inputClass}>
                 <option value="Low">Low</option>
                 <option value="Medium">Medium</option>
                 <option value="High">High</option>
@@ -250,22 +189,12 @@ export default function TaskForm({
             </div>
           </div>
 
-          {/* Status & Due Date */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label
-                htmlFor="task-status"
-                className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
-              >
+              <label htmlFor="task-status" className={labelClass}>
                 Status
               </label>
-              <select
-                id="task-status"
-                name="status"
-                value={formData.status}
-                onChange={handleChange}
-                className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20"
-              >
+              <select id="task-status" name="status" value={formData.status} onChange={handleChange} className={inputClass}>
                 <option value="To Do">To Do</option>
                 <option value="In Progress">In Progress</option>
                 <option value="Completed">Completed</option>
@@ -273,30 +202,16 @@ export default function TaskForm({
             </div>
 
             <div>
-              <label
-                htmlFor="task-dueDate"
-                className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
-              >
+              <label htmlFor="task-dueDate" className={labelClass}>
                 Due Date
               </label>
-              <input
-                id="task-dueDate"
-                type="date"
-                name="dueDate"
-                value={formData.dueDate}
-                onChange={handleChange}
-                className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20"
-              />
+              <input id="task-dueDate" type="date" name="dueDate" value={formData.dueDate} onChange={handleChange} className={inputClass} />
             </div>
           </div>
 
-          {/* Description */}
           <div>
-            <label
-              htmlFor="task-description"
-              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1"
-            >
-              Description (Optional)
+            <label htmlFor="task-description" className={labelClass}>
+              Description
             </label>
             <textarea
               id="task-description"
@@ -304,31 +219,22 @@ export default function TaskForm({
               rows={2}
               value={formData.description}
               onChange={handleChange}
-              placeholder="Add details, criteria or checklist items..."
-              className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20"
+              placeholder="Task notes..."
+              className={inputClass}
             />
           </div>
 
-          {/* Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-ivory-border">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={loading}
-              className="px-4 py-2 text-sm font-medium rounded-lg border border-ivory-border text-ink hover:bg-ivory-hover transition-colors"
-            >
+          <div className="flex justify-end gap-2 pt-3 border-t border-ivory-border">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-ivory-border hover:bg-ivory-hover">
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-plum text-white hover:bg-plum-light transition-colors shadow-sm disabled:opacity-70"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-plum text-white hover:bg-plum-light disabled:opacity-70"
             >
-              {loading && (
-                <div className="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" />
-              )}
               <Save className="w-4 h-4 text-clay" />
-              <span>{isEdit ? "Update Task" : "Save Task"}</span>
+              <span>{loading ? "Saving..." : isEdit ? "Update Task" : "Save Task"}</span>
             </button>
           </div>
         </form>

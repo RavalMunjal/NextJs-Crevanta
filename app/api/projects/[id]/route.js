@@ -37,18 +37,16 @@ export async function GET(request, { params }) {
       return jsonResponse(false, "Project not found", null, 404);
     }
 
-    const [tasks, deliverables, payments, activities] = await Promise.all([
-      Task.find({ project: id }).sort({ createdAt: -1 }),
-      Deliverable.find({ project: id }).sort({ createdAt: -1 }),
-      Payment.find({ project: id })
-        .populate({
-          path: "project",
-          select: "title agreedAmount status client",
-          populate: { path: "client", select: "fullName company email" },
-        })
-        .sort({ paymentDate: -1 }),
-      Activity.find({ project: id }).sort({ createdAt: -1 }).limit(25),
-    ]);
+    const tasks = await Task.find({ project: id }).sort({ createdAt: -1 });
+    const deliverables = await Deliverable.find({ project: id }).sort({ createdAt: -1 });
+    const payments = await Payment.find({ project: id })
+      .populate({
+        path: "project",
+        select: "title agreedAmount status client",
+        populate: { path: "client", select: "fullName company email" },
+      })
+      .sort({ paymentDate: -1 });
+    const activities = await Activity.find({ project: id }).sort({ createdAt: -1 }).limit(25);
 
     const financialSummary = calculateBalance(project.agreedAmount, payments);
 
@@ -230,11 +228,9 @@ export async function DELETE(request, { params }) {
 
     await connectToDatabase();
 
-    const [taskCount, deliverableCount, paymentCount] = await Promise.all([
-      Task.countDocuments({ project: id }),
-      Deliverable.countDocuments({ project: id }),
-      Payment.countDocuments({ project: id }),
-    ]);
+    const taskCount = await Task.countDocuments({ project: id });
+    const deliverableCount = await Deliverable.countDocuments({ project: id });
+    const paymentCount = await Payment.countDocuments({ project: id });
 
     if (taskCount > 0 || deliverableCount > 0 || paymentCount > 0) {
       return jsonResponse(

@@ -14,10 +14,7 @@ import mongoose from "mongoose";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/**
- * GET /api/reports
- * Analytics endpoint with synchronized date range, client, and project status filters
- */
+// GET /api/reports - Generate filtered analytics and ledger data
 export async function GET(request) {
   try {
     await connectToDatabase();
@@ -28,7 +25,6 @@ export async function GET(request) {
     const clientId = searchParams.get("client") || "";
     const status = searchParams.get("status") || "";
 
-    // Build project query
     const projectQuery = {};
     if (clientId && mongoose.Types.ObjectId.isValid(clientId)) {
       projectQuery.client = clientId;
@@ -37,30 +33,20 @@ export async function GET(request) {
       projectQuery.status = status;
     }
 
-    const [clients, projects] = await Promise.all([
-      Client.find().sort({ fullName: 1 }),
-      Project.find(projectQuery)
-        .populate("client", "fullName company email")
-        .sort({ createdAt: -1 }),
-    ]);
+    const clients = await Client.find().sort({ fullName: 1 });
+    const projects = await Project.find(projectQuery)
+      .populate("client", "fullName company email")
+      .sort({ createdAt: -1 });
 
-    const filteredProjectIds = projects.map((p) => p._id);
+    const projectIds = projects.map((p) => p._id);
 
-    // Filter tasks to only the matching projects
-    const tasks = await Task.find({
-      project: { $in: filteredProjectIds },
-    }).populate("project", "title");
+    // Only load tasks and payments belonging to the filtered projects
+    const tasks = await Task.find({ project: { $in: projectIds } });
 
-    // Filter payments to matching projects AND selected date range
-    const paymentQuery = {
-      project: { $in: filteredProjectIds },
-    };
-
+    const paymentQuery = { project: { $in: projectIds } };
     if (startDate || endDate) {
       paymentQuery.paymentDate = {};
-      if (startDate) {
-        paymentQuery.paymentDate.$gte = new Date(startDate);
-      }
+      if (startDate) paymentQuery.paymentDate.$gte = new Date(startDate);
       if (endDate) {
         const end = new Date(endDate);
         end.setHours(23, 59, 59, 999);
@@ -76,25 +62,22 @@ export async function GET(request) {
       })
       .sort({ paymentDate: -1 });
 
-    // For accurate per-project outstanding balance, also get all payments on filtered projects
-    const allPaymentsForProjects =
+    const allProjectPayments =
       startDate || endDate
-        ? await Payment.find({ project: { $in: filteredProjectIds } }).select("project amount")
+        ? await Payment.find({ project: { $in: projectIds } })
         : payments;
 
-    const totalAgreedPaise = projects.reduce(
-      (sum, p) => sum + (Number(p.agreedAmount) || 0),
-      0
-    );
-    const totalPaidInRangePaise = payments.reduce(
-      (sum, p) => sum + (Number(p.amount) || 0),
-      0
-    );
-    const totalPaidAllTimePaise = allPaymentsForProjects.reduce(
-      (sum, p) => sum + (Number(p.amount) || 0),
-      0
-    );
-    const outstandingPaise = Math.max(0, totalAgreedPaise - totalPaidAllTimePaise);
+    // Calculate summary totals
+    let totalAgreedPaise = 0;
+    for (const p of projects) totalAgreedPaise += Number(p.agreedAmount) || 0;
+
+    let totalPaidPaise = 0;
+    for (const p of payments) totalPaidPaise += Number(p.amount) || 0;
+
+    let totalPaidAllTime = 0;
+    for (const p of allProjectPayments) totalPaidAllTime += Number(p.amount) || 0;
+
+    const outstandingPaise = Math.max(0, totalAgreedPaise - totalPaidAllTime);
 
     const activeProjects = projects.filter(
       (p) => p.status === "In Progress" || p.status === "Planning"
@@ -125,44 +108,38 @@ export async function GET(request) {
     const clientEarnings = buildClientEarningsList(relevantClients, projects, payments);
 
     const projectEarnings = projects.map((proj) => {
-      const projId = proj._id.toString();
-      const projRangePayments = payments.filter(
-        (p) => (p.project?._id?.toString() || p.project?.toString()) === projId
+      const id = proj._id.toString();
+      const rangePayments = payments.filter(
+        (p) => String(p.project?._id || p.project) === id
       );
-      const projAllPayments = allPaymentsForProjects.filter(
-        (p) => (p.project?._id?.toString() || p.project?.toString()) === projId
+      const allProjPmts = allProjectPayments.filter(
+        (p) => String(p.project?._id || p.project) === id
       );
 
-      const collectedPaise = projRangePayments.reduce(
-        (sum, p) => sum + (Number(p.amount) || 0),
-        0
-      );
-      const allTimePaidPaise = projAllPayments.reduce(
-        (sum, p) => sum + (Number(p.amount) || 0),
-        0
-      );
+      let collectedPaise = 0;
+      for (const pmt of rangePayments) collectedPaise += Number(pmt.amount) || 0;
+
+      let paidAllTime = 0;
+      for (const pmt of allProjPmts) paidAllTime += Number(pmt.amount) || 0;
+
       const agreedPaise = Number(proj.agreedAmount) || 0;
-      const duePaise = Math.max(0, agreedPaise - allTimePaidPaise);
 
       return {
-        projectId: projId,
+        projectId: id,
         title: proj.title,
         client: proj.client?.fullName || "Unassigned",
         status: proj.status,
         agreedPaise,
         collectedPaise,
-        duePaise,
+        duePaise: Math.max(0, agreedPaise - paidAllTime),
         progress: proj.progress || 0,
       };
     });
 
-    const monthlyRevenue = buildMonthlyRevenueSeries(payments);
-    const projectStatusDistribution = buildProjectStatusDistribution(projects);
-
     return jsonResponse(true, "Report metrics generated successfully", {
       summary: {
         totalAgreedPaise,
-        totalPaidPaise: totalPaidInRangePaise,
+        totalPaidPaise,
         outstandingPaise,
         totalProjects: projects.length,
         activeProjects,
@@ -174,8 +151,8 @@ export async function GET(request) {
       projectEarnings,
       upcomingDeadlines,
       charts: {
-        monthlyRevenue,
-        projectStatusDistribution,
+        monthlyRevenue: buildMonthlyRevenueSeries(payments),
+        projectStatusDistribution: buildProjectStatusDistribution(projects),
       },
       rawPayments: payments,
     });

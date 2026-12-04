@@ -18,7 +18,7 @@ This document explains the important files in **CREVANTA** using plain language 
 - **Purpose**: Renders the original geometric hexagon-and-growth SVG logo for CREVANTA in the sidebar and browser favicon tab.
 
 ### `components/Sidebar.jsx`, `components/Header.jsx`, `components/LayoutShell.jsx`
-- **Purpose**: Provide shared navigation across all 8 routes (`/`, `/clients`, `/projects`, `/tasks`, `/deliverables`, `/payments`, `/reports`, `/activities`), mobile drawer toggle, educational demo notice banner, and `react-hot-toast` notifications.
+- **Purpose**: Provide shared navigation across all 8 routes (`/`, `/clients`, `/projects`, `/tasks`, `/deliverables`, `/payments`, `/reports`, `/activities`), mobile drawer toggle, and `react-hot-toast` notifications.
 
 ---
 
@@ -37,10 +37,9 @@ This document explains the important files in **CREVANTA** using plain language 
   - `getPaymentStatus(agreed, paid)` & `calculateBalance(agreed, payments)` — Computes `totalPaid`, `outstanding`, and `"Unpaid"` / `"Partially Paid"` / `"Fully Paid"`.
 
 ### `lib/paymentHelper.js`
-- **Purpose**: Prevents race conditions when two payment requests arrive at the exact same moment.
-- **Important Functions**:
-  - `runWithProjectLock(projectId, taskFn)` — Chains payment writes for the same project in sequence.
-  - `createPaymentSafely(...)` — Uses `mongoose.startSession()` + `session.withTransaction()` on MongoDB Atlas replica sets (with a clean fallback for standalone local MongoDB) to verify `amountPaise <= outstandingPaise` before inserting.
+- **Purpose**: Prevents race conditions when two payment requests arrive at the same moment.
+- **Important Function**:
+  - `createPaymentSafely(...)` — Uses a simple `isSavingPayment` wait flag so only one payment check-and-insert runs at a time, checks that the new amount does not exceed the remaining project balance, saves the `Payment` document, and returns `{ ok, status, payment, message }`.
 
 ### `lib/utils.js`
 - **Purpose**: Shared helpers for formatting and validation.
@@ -80,7 +79,7 @@ This document explains the important files in **CREVANTA** using plain language 
   - `POST` calls `createPaymentSafely()` so concurrent requests cannot overpay.
   - `PATCH` checks `availableBalance = agreedAmount - otherPayments` before updating.
 - **`app/api/dashboard/route.js`**:
-  - Queries all collections in parallel via `Promise.all` and builds KPI metrics, `taskOverview`, `topClients`, `monthlyRevenue`, `projectStatusDistribution`, `upcomingDeadlines`, and `recentActivities`.
+  - Fetches clients, projects, tasks, payments, and recent activities step-by-step using `await` and simple `for...of` loops to build KPI metrics, `taskOverview`, `topClients`, `monthlyRevenue`, `projectStatusDistribution`, `upcomingDeadlines`, and `recentActivities`.
 - **`app/api/reports/route.js`**:
   - Filters projects by `client` & `status`, then filters `tasks` and `payments` to only those `filteredProjectIds` (plus `startDate`/`endDate`), ensuring charts and exports always match the selected filters.
 

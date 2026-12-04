@@ -2,19 +2,16 @@
 
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import toast from "react-hot-toast";
-import {
-  Save,
-  ArrowLeft,
-  Briefcase,
-  Users,
-  IndianRupee,
-  Calendar,
-  FileText,
-} from "lucide-react";
 import Link from "next/link";
+import toast from "react-hot-toast";
+import { Save, ArrowLeft } from "lucide-react";
 import { formatDateForInput } from "@/lib/utils";
 import { paiseToRupees } from "@/lib/calculations";
+
+const inputClass =
+  "w-full px-3 py-2 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum";
+const labelClass =
+  "block text-xs font-semibold uppercase tracking-wider text-ink mb-1";
 
 export default function ProjectForm({ initialData = null, isEdit = false }) {
   const router = useRouter();
@@ -23,6 +20,8 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
 
   const [clients, setClients] = useState([]);
   const [loadingClients, setLoadingClients] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState({});
 
   const [formData, setFormData] = useState({
     title: initialData?.title || "",
@@ -38,17 +37,12 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
     status: initialData?.status || "Planning",
   });
 
-  const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState({});
-
   useEffect(() => {
     async function loadClients() {
       try {
         const res = await fetch("/api/clients");
         const result = await res.json();
-        if (result.success) {
-          setClients(result.data || []);
-        }
+        if (result.success) setClients(result.data || []);
       } catch (err) {
         console.error("Failed to load clients:", err);
       } finally {
@@ -60,37 +54,27 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
 
   function handleChange(e) {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    setFormData({ ...formData, [name]: value });
     if (errors[name]) {
-      setErrors((prev) => ({ ...prev, [name]: "" }));
+      setErrors({ ...errors, [name]: "" });
     }
   }
 
   function validateForm() {
     const newErrors = {};
-
-    if (!formData.title.trim()) {
-      newErrors.title = "Project title is required";
-    }
-
-    if (!formData.client) {
-      newErrors.client = "Please select a client";
-    }
-
+    if (!formData.title.trim()) newErrors.title = "Project title is required";
+    if (!formData.client) newErrors.client = "Please select a client";
     if (formData.agreedAmount === "" || Number(formData.agreedAmount) < 0) {
       newErrors.agreedAmount = "Valid agreed payment amount is required";
     }
-
     if (formData.budget !== "" && Number(formData.budget) < 0) {
       newErrors.budget = "Budget cannot be negative";
     }
-
     if (!formData.deadline) {
       newErrors.deadline = "Project deadline is required";
     } else if (formData.startDate && new Date(formData.deadline) < new Date(formData.startDate)) {
       newErrors.deadline = "Deadline cannot be earlier than start date";
     }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   }
@@ -100,12 +84,11 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
     if (loading) return;
 
     if (!validateForm()) {
-      toast.error("Please fill in all required project fields correctly");
+      toast.error("Please fix the form errors");
       return;
     }
 
     setLoading(true);
-
     try {
       const url = isEdit ? `/api/projects/${initialData._id}` : "/api/projects";
       const method = isEdit ? "PATCH" : "POST";
@@ -121,19 +104,17 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-
       const result = await res.json();
 
       if (!res.ok || !result.success) {
         throw new Error(result.message || "Failed to save project");
       }
 
-      toast.success(isEdit ? "Project updated successfully!" : "Project created successfully!");
+      toast.success(isEdit ? "Project updated!" : "Project created!");
       router.push(isEdit ? `/projects/${initialData._id}` : `/projects/${result.data._id}`);
       router.refresh();
     } catch (err) {
-      console.error("Project submit error:", err);
-      toast.error(err.message || "An error occurred");
+      toast.error(err.message || "Failed to save project");
     } finally {
       setLoading(false);
     }
@@ -141,234 +122,151 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
 
   return (
     <div className="max-w-3xl mx-auto bg-white rounded-xl border border-ivory-border card-shadow p-6 md:p-8">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-6 border-b border-ivory-border">
+      <div className="flex items-center justify-between pb-4 mb-6 border-b border-ivory-border">
         <div>
           <h2 className="font-heading text-xl font-bold text-plum">
-            {isEdit ? "Edit Project Contract" : "Create New Project"}
+            {isEdit ? "Edit Project" : "Create New Project"}
           </h2>
           <p className="text-xs text-ink-muted mt-1">
-            {isEdit
-              ? "Update project timeline, agreed payment, and contract terms."
-              : "Define project scope, assign a client, set deadline and budget."}
+            Set client, agreed payment, budget, and project timeline.
           </p>
         </div>
 
         <Link
           href={isEdit ? `/projects/${initialData._id}` : "/projects"}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg text-ink-muted hover:text-ink hover:bg-ivory-hover transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg text-ink-muted hover:text-ink hover:bg-ivory-hover"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back</span>
         </Link>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
-        {/* Project Title */}
+      <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label
-            htmlFor="project-title"
-            className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
-          >
+          <label htmlFor="project-title" className={labelClass}>
             Project Title <span className="text-crimson">*</span>
           </label>
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
-              <Briefcase className="w-4 h-4" />
-            </div>
-            <input
-              id="project-title"
-              type="text"
-              name="title"
-              required
-              value={formData.title}
-              onChange={handleChange}
-              placeholder="e.g. Brand Website Redesign"
-              className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum ${
-                errors.title ? "border-crimson" : "border-ivory-border"
-              }`}
-            />
-          </div>
+          <input
+            id="project-title"
+            type="text"
+            name="title"
+            required
+            value={formData.title}
+            onChange={handleChange}
+            placeholder="e.g. Brand Website Redesign"
+            className={inputClass}
+          />
           {errors.title && <p className="text-xs text-crimson mt-1">{errors.title}</p>}
         </div>
 
-        {/* Client Assignment */}
         <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label
-              htmlFor="project-client"
-              className="text-xs font-semibold uppercase tracking-wider text-ink"
-            >
-              Client Assignment <span className="text-crimson">*</span>
+          <div className="flex items-center justify-between mb-1">
+            <label htmlFor="project-client" className="text-xs font-semibold uppercase tracking-wider text-ink">
+              Client <span className="text-crimson">*</span>
             </label>
-            <Link
-              href="/clients/new"
-              className="text-xs font-semibold text-plum hover:text-clay hover:underline"
-            >
+            <Link href="/clients/new" className="text-xs font-semibold text-plum hover:underline">
               + Create Client
             </Link>
           </div>
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
-              <Users className="w-4 h-4" />
-            </div>
-            <select
-              id="project-client"
-              name="client"
-              required
-              value={formData.client}
-              onChange={handleChange}
-              disabled={loadingClients}
-              className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum ${
-                errors.client ? "border-crimson" : "border-ivory-border"
-              }`}
-            >
-              <option value="">-- Select Client --</option>
-              {clients.map((c) => (
-                <option key={c._id} value={c._id}>
-                  {c.fullName} {c.company ? `(${c.company})` : ""}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            id="project-client"
+            name="client"
+            required
+            value={formData.client}
+            onChange={handleChange}
+            disabled={loadingClients}
+            className={inputClass}
+          >
+            <option value="">-- Select Client --</option>
+            {clients.map((c) => (
+              <option key={c._id} value={c._id}>
+                {c.fullName} {c.company ? `(${c.company})` : ""}
+              </option>
+            ))}
+          </select>
           {errors.client && <p className="text-xs text-crimson mt-1">{errors.client}</p>}
         </div>
 
-        {/* Financial Fields */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label
-              htmlFor="project-agreedAmount"
-              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
-            >
-              Agreed Payment (INR ₹) <span className="text-crimson">*</span>
+            <label htmlFor="project-agreedAmount" className={labelClass}>
+              Agreed Payment (INR) <span className="text-crimson">*</span>
             </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
-                <IndianRupee className="w-4 h-4" />
-              </div>
-              <input
-                id="project-agreedAmount"
-                type="number"
-                name="agreedAmount"
-                required
-                value={formData.agreedAmount}
-                onChange={handleChange}
-                min="0"
-                step="1"
-                placeholder="e.g. 20000"
-                className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum ${
-                  errors.agreedAmount ? "border-crimson" : "border-ivory-border"
-                }`}
-              />
-            </div>
-            {errors.agreedAmount && (
-              <p className="text-xs text-crimson mt-1">{errors.agreedAmount}</p>
-            )}
-            <span className="text-[11px] text-ink-muted mt-1 block">
-              Contract fee expected from client.
-            </span>
+            <input
+              id="project-agreedAmount"
+              type="number"
+              name="agreedAmount"
+              required
+              min="0"
+              value={formData.agreedAmount}
+              onChange={handleChange}
+              placeholder="e.g. 20000"
+              className={inputClass}
+            />
+            {errors.agreedAmount && <p className="text-xs text-crimson mt-1">{errors.agreedAmount}</p>}
           </div>
 
           <div>
-            <label
-              htmlFor="project-budget"
-              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
-            >
-              Estimated Budget (INR ₹)
+            <label htmlFor="project-budget" className={labelClass}>
+              Estimated Budget (INR)
             </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
-                <IndianRupee className="w-4 h-4" />
-              </div>
-              <input
-                id="project-budget"
-                type="number"
-                name="budget"
-                value={formData.budget}
-                onChange={handleChange}
-                min="0"
-                step="1"
-                placeholder="e.g. 25000"
-                className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum ${
-                  errors.budget ? "border-crimson" : "border-ivory-border"
-                }`}
-              />
-            </div>
+            <input
+              id="project-budget"
+              type="number"
+              name="budget"
+              min="0"
+              value={formData.budget}
+              onChange={handleChange}
+              placeholder="e.g. 25000"
+              className={inputClass}
+            />
             {errors.budget && <p className="text-xs text-crimson mt-1">{errors.budget}</p>}
-            <span className="text-[11px] text-ink-muted mt-1 block">
-              Internal project budget estimation.
-            </span>
           </div>
         </div>
 
-        {/* Dates */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label
-              htmlFor="project-startDate"
-              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
-            >
+            <label htmlFor="project-startDate" className={labelClass}>
               Start Date
             </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
-                <Calendar className="w-4 h-4" />
-              </div>
-              <input
-                id="project-startDate"
-                type="date"
-                name="startDate"
-                value={formData.startDate}
-                onChange={handleChange}
-                className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum"
-              />
-            </div>
+            <input
+              id="project-startDate"
+              type="date"
+              name="startDate"
+              value={formData.startDate}
+              onChange={handleChange}
+              className={inputClass}
+            />
           </div>
 
           <div>
-            <label
-              htmlFor="project-deadline"
-              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
-            >
-              Project Deadline <span className="text-crimson">*</span>
+            <label htmlFor="project-deadline" className={labelClass}>
+              Deadline <span className="text-crimson">*</span>
             </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
-                <Calendar className="w-4 h-4" />
-              </div>
-              <input
-                id="project-deadline"
-                type="date"
-                name="deadline"
-                required
-                value={formData.deadline}
-                onChange={handleChange}
-                className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum ${
-                  errors.deadline ? "border-crimson" : "border-ivory-border"
-                }`}
-              />
-            </div>
-            {errors.deadline && (
-              <p className="text-xs text-crimson mt-1">{errors.deadline}</p>
-            )}
+            <input
+              id="project-deadline"
+              type="date"
+              name="deadline"
+              required
+              value={formData.deadline}
+              onChange={handleChange}
+              className={inputClass}
+            />
+            {errors.deadline && <p className="text-xs text-crimson mt-1">{errors.deadline}</p>}
           </div>
         </div>
 
-        {/* Priority & Status */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label
-              htmlFor="project-priority"
-              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
-            >
-              Priority Level
+            <label htmlFor="project-priority" className={labelClass}>
+              Priority
             </label>
             <select
               id="project-priority"
               name="priority"
               value={formData.priority}
               onChange={handleChange}
-              className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum"
+              className={inputClass}
             >
               <option value="Low">Low</option>
               <option value="Medium">Medium</option>
@@ -377,18 +275,15 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
           </div>
 
           <div>
-            <label
-              htmlFor="project-status"
-              className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
-            >
-              Project Status
+            <label htmlFor="project-status" className={labelClass}>
+              Status
             </label>
             <select
               id="project-status"
               name="status"
               value={formData.status}
               onChange={handleChange}
-              className="w-full px-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum"
+              className={inputClass}
             >
               <option value="Planning">Planning</option>
               <option value="In Progress">In Progress</option>
@@ -399,52 +294,35 @@ export default function ProjectForm({ initialData = null, isEdit = false }) {
           </div>
         </div>
 
-        {/* Description */}
         <div>
-          <label
-            htmlFor="project-description"
-            className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
-          >
-            Project Description &amp; Scope
+          <label htmlFor="project-description" className={labelClass}>
+            Description &amp; Scope
           </label>
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3 pt-3 pointer-events-none text-ink-muted">
-              <FileText className="w-4 h-4" />
-            </div>
-            <textarea
-              id="project-description"
-              name="description"
-              rows={4}
-              value={formData.description}
-              onChange={handleChange}
-              placeholder="Detailed project scope, deliverable specifications, key milestones..."
-              className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum"
-            />
-          </div>
+          <textarea
+            id="project-description"
+            name="description"
+            rows={4}
+            value={formData.description}
+            onChange={handleChange}
+            placeholder="Project goals, milestones, and deliverables..."
+            className={inputClass}
+          />
         </div>
 
-        {/* Actions */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-ivory-border">
+        <div className="flex justify-end gap-3 pt-4 border-t border-ivory-border">
           <Link
             href={isEdit ? `/projects/${initialData._id}` : "/projects"}
-            className="px-4 py-2.5 text-sm font-medium rounded-lg border border-ivory-border text-ink bg-white hover:bg-ivory-hover transition-colors"
+            className="px-4 py-2 text-sm font-medium rounded-lg border border-ivory-border text-ink hover:bg-ivory-hover"
           >
             Cancel
           </Link>
-
           <button
             type="submit"
             disabled={loading}
-            className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg bg-plum text-white hover:bg-plum-light transition-colors shadow-sm ${
-              loading ? "opacity-75 cursor-not-allowed" : ""
-            }`}
+            className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium rounded-lg bg-plum text-white hover:bg-plum-light disabled:opacity-70"
           >
-            {loading ? (
-              <div className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-            ) : (
-              <Save className="w-4 h-4 text-clay" />
-            )}
-            <span>{isEdit ? "Update Project" : "Create Project"}</span>
+            <Save className="w-4 h-4 text-clay" />
+            <span>{loading ? "Saving..." : isEdit ? "Update Project" : "Create Project"}</span>
           </button>
         </div>
       </form>

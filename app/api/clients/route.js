@@ -9,10 +9,7 @@ import { calculateBalance } from "@/lib/calculations";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/**
- * GET /api/clients
- * Fetch all clients with optional search, filter, and per-client billing summary
- */
+// GET /api/clients - Fetch clients with search, filter, and billing totals
 export async function GET(request) {
   try {
     await connectToDatabase();
@@ -30,61 +27,52 @@ export async function GET(request) {
       ];
     }
 
-    if (filter === "company") {
-      query.company = { $ne: "" };
-    } else if (filter === "individual") {
-      query.company = "";
-    }
+    if (filter === "company") query.company = { $ne: "" };
+    if (filter === "individual") query.company = "";
 
-    const [clients, projects, payments] = await Promise.all([
-      Client.find(query).sort({ createdAt: -1 }).lean(),
-      Project.find().select("client agreedAmount status").lean(),
-      Payment.find().select("project amount").lean(),
-    ]);
+    const clients = await Client.find(query).sort({ createdAt: -1 });
+    const allProjects = await Project.find();
+    const allPayments = await Payment.find();
 
-    // Attach per-client project and financial summary
-    let enrichedClients = clients.map((client) => {
+    // Calculate project count and payment totals for each client
+    const result = [];
+    for (const client of clients) {
       const clientId = client._id.toString();
-      const clientProjects = projects.filter(
-        (p) => p.client && p.client.toString() === clientId
-      );
-      const clientProjectIds = new Set(clientProjects.map((p) => p._id.toString()));
-      const clientPayments = payments.filter(
-        (pmt) => pmt.project && clientProjectIds.has(pmt.project.toString())
+      const clientProjects = allProjects.filter(
+        (p) => String(p.client) === clientId
       );
 
-      const totalAgreed = clientProjects.reduce(
-        (sum, p) => sum + (Number(p.agreedAmount) || 0),
-        0
+      const clientProjectIds = clientProjects.map((p) => p._id.toString());
+      const clientPayments = allPayments.filter((pmt) =>
+        clientProjectIds.includes(String(pmt.project))
       );
-      const summary = calculateBalance(totalAgreed, clientPayments);
 
-      return {
-        ...client,
-        projectCount: clientProjects.length,
-        totalAgreedPaise: summary.agreedAmount,
-        totalPaidPaise: summary.totalPaid,
-        outstandingPaise: summary.outstanding,
-      };
-    });
+      let totalAgreed = 0;
+      for (const proj of clientProjects) {
+        totalAgreed += Number(proj.agreedAmount) || 0;
+      }
 
-    if (filter === "withProjects") {
-      enrichedClients = enrichedClients.filter((c) => c.projectCount > 0);
-    } else if (filter === "withOutstanding") {
-      enrichedClients = enrichedClients.filter((c) => c.outstandingPaise > 0);
+      const balance = calculateBalance(totalAgreed, clientPayments);
+      const clientObj = client.toObject();
+      clientObj.projectCount = clientProjects.length;
+      clientObj.totalAgreedPaise = balance.agreedAmount;
+      clientObj.totalPaidPaise = balance.totalPaid;
+      clientObj.outstandingPaise = balance.outstanding;
+
+      if (filter === "withProjects" && clientObj.projectCount === 0) continue;
+      if (filter === "withOutstanding" && clientObj.outstandingPaise === 0) continue;
+
+      result.push(clientObj);
     }
 
-    return jsonResponse(true, "Clients fetched successfully", enrichedClients);
+    return jsonResponse(true, "Clients fetched successfully", result);
   } catch (error) {
     console.error("GET /api/clients error:", error);
     return jsonResponse(false, error.message || "Failed to fetch clients", null, 500);
   }
 }
 
-/**
- * POST /api/clients
- * Create a new client record
- */
+// POST /api/clients - Create a new client
 export async function POST(request) {
   try {
     await connectToDatabase();
@@ -95,11 +83,9 @@ export async function POST(request) {
     if (!fullName || !fullName.trim()) {
       return jsonResponse(false, "Full name is required", null, 400);
     }
-
     if (!isValidEmail(email)) {
       return jsonResponse(false, "Please provide a valid email address", null, 400);
     }
-
     if (!isValidPhone(phone)) {
       return jsonResponse(false, "Phone number must contain 7 to 15 digits", null, 400);
     }
