@@ -100,13 +100,16 @@ freelance-flow/
 |   |-- not-found.js          # 404 page
 |   `-- page.js               # CREVANTA Command Center Dashboard
 |-- components/               # Simple functional React components & modals
+|-- docs/                     # Audit, code explanation, and verification reports
+|   |-- CODE_EXPLANATION.md
+|   |-- DATA_PERSISTENCE_VERIFICATION.md
+|   |-- FINAL_VERIFICATION.md
+|   `-- PROJECT_AUDIT.md
 |-- lib/                      # MongoDB connection, calculations, concurrency helper, PDF/CSV exports
 |-- models/                   # Mongoose schemas (Client, Project, Task, Deliverable, Payment, Activity)
 |-- tests/                    # Calculation, validation, and workflow tests
-|-- PROJECT_AUDIT.md          # Pre-upgrade audit of FreelanceFlow
-|-- CODE_EXPLANATION.md       # Beginner-friendly walkthrough of important files
-|-- VIVA.md                   # 40+ college viva questions & simple answers
-`-- FINAL_VERIFICATION.md     # End-to-end verification matrix
+|-- README.md                 # Project documentation
+`-- VIVA.md                   # 40+ college viva questions & simple answers
 ```
 
 ---
