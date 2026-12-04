@@ -108,8 +108,7 @@ freelance-flow/
 |-- lib/                      # MongoDB connection, calculations, concurrency helper, PDF/CSV exports
 |-- models/                   # Mongoose schemas (Client, Project, Task, Deliverable, Payment, Activity)
 |-- tests/                    # Calculation, validation, and workflow tests
-|-- README.md                 # Project documentation
-`-- VIVA.md                   # 40+ college viva questions & simple answers
+`-- README.md                 # Project documentation
 ```
 
 ---
