@@ -15,7 +15,6 @@ export default function ActivitiesPage() {
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState("");
   const [reloadCount, setReloadCount] = useState(0);
-
   const [selectedProject, setSelectedProject] = useState("");
   const [selectedType, setSelectedType] = useState("");
 
@@ -60,18 +59,15 @@ export default function ActivitiesPage() {
     <div className="space-y-6">
       <div className="pb-4 border-b border-ivory-border">
         <h1 className="font-heading text-2xl sm:text-[30px] font-bold text-plum">Activity History</h1>
-        <p className="text-xs sm:text-sm text-ink-muted mt-1">
-          Timeline of actions saved automatically when you create or update records.
-        </p>
+        <p className="text-xs sm:text-sm text-ink-muted mt-1">Timeline of actions saved automatically when you create or update records.</p>
       </div>
 
-      <div className="bg-white p-4 rounded-xl border border-ivory-border card-shadow flex flex-wrap gap-3">
-        <select value={selectedProject} onChange={(e) => setSelectedProject(e.target.value)} className="px-3 py-2 text-xs rounded-lg border border-ivory-border bg-ivory/40">
+      <div className="card-box p-4 flex flex-wrap gap-3">
+        <select value={selectedProject} onChange={(e) => setSelectedProject(e.target.value)} className="input-box w-auto text-xs">
           <option value="">All Projects</option>
           {projects.map((p) => <option key={p._id} value={p._id}>{p.title}</option>)}
         </select>
-
-        <select value={selectedType} onChange={(e) => setSelectedType(e.target.value)} className="px-3 py-2 text-xs rounded-lg border border-ivory-border bg-ivory/40">
+        <select value={selectedType} onChange={(e) => setSelectedType(e.target.value)} className="input-box w-auto text-xs">
           <option value="">All Events</option>
           <option value="CLIENT_CREATED">Client Created</option>
           <option value="CLIENT_UPDATED">Client Updated</option>
@@ -94,7 +90,7 @@ export default function ActivitiesPage() {
       ) : activities.length === 0 ? (
         <EmptyState icon={Clock} title="No activity available." description="Actions you perform on clients, projects, tasks, deliverables, and payments appear here." actionText="Go to Dashboard" actionHref="/" />
       ) : (
-        <div className="bg-white rounded-xl border border-ivory-border card-shadow divide-y divide-ivory-border">
+        <div className="card-box divide-y divide-ivory-border">
           {activities.map((act) => (
             <div key={act._id} className="p-4 flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">

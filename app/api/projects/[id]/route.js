@@ -15,10 +15,7 @@ export const runtime = "nodejs";
 const ALLOWED_STATUSES = ["Planning", "In Progress", "On Hold", "Completed", "Cancelled"];
 const ALLOWED_PRIORITIES = ["Low", "Medium", "High"];
 
-/**
- * GET /api/projects/[id]
- * Fetch full project workspace: details, client, tasks, deliverables, payments, activities
- */
+// GET /api/projects/[id] - Load full project workspace data
 export async function GET(request, { params }) {
   try {
     const { id } = params;
@@ -64,10 +61,7 @@ export async function GET(request, { params }) {
   }
 }
 
-/**
- * PATCH /api/projects/[id]
- * Update project details, status, priority, dates, or financial terms
- */
+// PATCH /api/projects/[id] - Update project details
 export async function PATCH(request, { params }) {
   try {
     const { id } = params;
@@ -137,7 +131,10 @@ export async function PATCH(request, { params }) {
 
       const newAgreedPaise = rupeesToPaise(agreedNum);
       const payments = await Payment.find({ project: id });
-      const totalPaid = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+      let totalPaid = 0;
+      for (const p of payments) {
+        totalPaid += Number(p.amount) || 0;
+      }
 
       if (newAgreedPaise < totalPaid) {
         return jsonResponse(
@@ -214,10 +211,7 @@ export async function PATCH(request, { params }) {
   }
 }
 
-/**
- * DELETE /api/projects/[id]
- * Safe delete: prevent deletion if tasks, deliverables, or payments exist
- */
+// DELETE /api/projects/[id] - Block deletion if tasks, deliverables, or payments exist
 export async function DELETE(request, { params }) {
   try {
     const { id } = params;

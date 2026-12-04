@@ -11,9 +11,7 @@ export const runtime = "nodejs";
 const ALLOWED_METHODS = ["Cash", "UPI", "Bank Transfer", "Card", "Other"];
 const ALLOWED_TYPES = ["Advance", "Partial", "Final"];
 
-/**
- * GET /api/payments/[id]
- */
+// GET /api/payments/[id] - Fetch a single payment
 export async function GET(request, { params }) {
   try {
     const { id } = params;
@@ -41,10 +39,7 @@ export async function GET(request, { params }) {
   }
 }
 
-/**
- * PATCH /api/payments/[id]
- * Edit payment details with strict balance validation
- */
+// PATCH /api/payments/[id] - Edit payment with balance validation
 export async function PATCH(request, { params }) {
   try {
     const { id } = params;
@@ -82,7 +77,10 @@ export async function PATCH(request, { params }) {
         _id: { $ne: id },
       });
 
-      const otherTotalPaid = otherPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+      let otherTotalPaid = 0;
+      for (const p of otherPayments) {
+        otherTotalPaid += Number(p.amount) || 0;
+      }
       const availableBalance = Math.max(0, (project.agreedAmount || 0) - otherTotalPaid);
 
       if (newPaise > availableBalance) {
@@ -145,9 +143,7 @@ export async function PATCH(request, { params }) {
   }
 }
 
-/**
- * DELETE /api/payments/[id]
- */
+// DELETE /api/payments/[id] - Delete payment and log activity
 export async function DELETE(request, { params }) {
   try {
     const { id } = params;

@@ -13,10 +13,7 @@ const ALLOWED_TYPES = ["Task", "Milestone"];
 const ALLOWED_PRIORITIES = ["Low", "Medium", "High"];
 const ALLOWED_STATUSES = ["To Do", "In Progress", "Completed"];
 
-/**
- * GET /api/tasks
- * Fetch tasks with optional filters (project, status, priority, type, search)
- */
+// GET /api/tasks - Fetch tasks with optional filters
 export async function GET(request) {
   try {
     await connectToDatabase();
@@ -64,10 +61,7 @@ export async function GET(request) {
   }
 }
 
-/**
- * POST /api/tasks
- * Create a new task or milestone and recalculate project progress
- */
+// POST /api/tasks - Create task or milestone and recalculate project progress
 export async function POST(request) {
   try {
     await connectToDatabase();

@@ -10,10 +10,7 @@ export const dynamic = "force-dynamic";
 
 const ALLOWED_STATUSES = ["Pending", "Submitted", "Approved", "Revision Required"];
 
-/**
- * GET /api/deliverables
- * List deliverables with search, project, and status filters
- */
+// GET /api/deliverables - List deliverables with filters
 export async function GET(request) {
   try {
     await connectToDatabase();
@@ -51,10 +48,7 @@ export async function GET(request) {
   }
 }
 
-/**
- * POST /api/deliverables
- * Create a new deliverable requirement
- */
+// POST /api/deliverables - Create a new deliverable
 export async function POST(request) {
   try {
     await connectToDatabase();

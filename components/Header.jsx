@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, UserPlus, FolderPlus } from "lucide-react";
 
-// Map URL path to readable header title
 function getPageTitle(pathname) {
   if (pathname === "/") return "Creative Command Center";
   if (pathname.startsWith("/clients/new")) return "Add New Client";
@@ -29,36 +28,19 @@ export default function Header({ onOpenSidebar }) {
 
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 md:px-8 bg-ivory/95 backdrop-blur-sm border-b border-ivory-border">
-      {/* Left: Mobile Drawer Button + Current Page Title */}
       <div className="flex items-center gap-3 min-w-0">
-        <button
-          type="button"
-          onClick={onOpenSidebar}
-          className="p-2 -ml-1 rounded-lg text-plum hover:bg-ivory-hover lg:hidden focus:outline-none focus:ring-2 focus:ring-plum"
-          aria-label="Open navigation menu"
-        >
+        <button type="button" onClick={onOpenSidebar} aria-label="Open navigation menu" className="p-2 -ml-1 rounded-lg text-plum hover:bg-ivory-hover lg:hidden">
           <Menu className="w-5 h-5" />
         </button>
-
-        <h2 className="font-heading text-lg md:text-xl font-bold text-plum truncate">
-          {pageTitle}
-        </h2>
+        <h2 className="font-heading text-lg md:text-xl font-bold text-plum truncate">{pageTitle}</h2>
       </div>
 
-      {/* Right: Quick Action Links */}
       <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
-        <Link
-          href="/clients/new"
-          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg border border-ivory-border text-ink bg-white hover:bg-ivory-hover transition-colors"
-        >
+        <Link href="/clients/new" className="btn-outline">
           <UserPlus className="w-4 h-4 text-plum" />
           <span className="hidden sm:inline">Add Client</span>
         </Link>
-
-        <Link
-          href="/projects/new"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg bg-plum text-white hover:bg-plum-light transition-colors shadow-sm"
-        >
+        <Link href="/projects/new" className="btn-plum">
           <FolderPlus className="w-4 h-4 text-clay" />
           <span className="hidden sm:inline">New Project</span>
         </Link>

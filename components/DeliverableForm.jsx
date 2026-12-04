@@ -5,18 +5,7 @@ import toast from "react-hot-toast";
 import { Save, X } from "lucide-react";
 import { formatDateForInput, isValidHttpUrl } from "@/lib/utils";
 
-const inputClass =
-  "w-full px-3 py-2 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20";
-const labelClass =
-  "block text-xs font-semibold uppercase tracking-wider text-ink mb-1";
-
-export default function DeliverableForm({
-  isOpen,
-  onClose,
-  onSuccess,
-  initialData = null,
-  preselectedProjectId = "",
-}) {
+export default function DeliverableForm({ isOpen, onClose, onSuccess, initialData = null, preselectedProjectId = "" }) {
   const isEdit = Boolean(initialData);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -35,14 +24,17 @@ export default function DeliverableForm({
   useEffect(() => {
     if (!isOpen) return;
 
+    const item = initialData || {};
+    const projectId = item.project && item.project._id ? item.project._id : item.project || preselectedProjectId || "";
+
     setFormData({
-      project: initialData?.project?._id || initialData?.project || preselectedProjectId || "",
-      title: initialData?.title || "",
-      description: initialData?.description || "",
-      dueDate: initialData?.dueDate ? formatDateForInput(initialData.dueDate) : "",
-      fileUrl: initialData?.fileUrl || "",
-      status: initialData?.status || "Pending",
-      revisionNotes: initialData?.revisionNotes || "",
+      project: projectId,
+      title: item.title || "",
+      description: item.description || "",
+      dueDate: item.dueDate ? formatDateForInput(item.dueDate) : "",
+      fileUrl: item.fileUrl || "",
+      status: item.status || "Pending",
+      revisionNotes: item.revisionNotes || "",
     });
     setErrors({});
 
@@ -80,7 +72,6 @@ export default function DeliverableForm({
   async function handleSubmit(e) {
     e.preventDefault();
     if (loading) return;
-
     if (!validateForm()) {
       toast.error("Please fix the deliverable form errors");
       return;
@@ -90,17 +81,13 @@ export default function DeliverableForm({
     try {
       const url = isEdit ? `/api/deliverables/${initialData._id}` : "/api/deliverables";
       const method = isEdit ? "PATCH" : "POST";
-
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
       const result = await res.json();
-
-      if (!res.ok || !result.success) {
-        throw new Error(result.message || "Failed to save deliverable");
-      }
+      if (!res.ok || !result.success) throw new Error(result.message || "Failed to save deliverable");
 
       toast.success(isEdit ? "Deliverable updated!" : "Deliverable added!");
       if (onSuccess) onSuccess();
@@ -114,13 +101,8 @@ export default function DeliverableForm({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-      <div className="relative w-full max-w-lg bg-white rounded-xl shadow-xl border border-ivory-border p-6 max-h-[92vh] overflow-y-auto">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close modal"
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-ink-muted hover:bg-ivory-hover"
-        >
+      <div className="relative w-full max-w-lg card-box p-6 max-h-[92vh] overflow-y-auto shadow-xl">
+        <button type="button" onClick={onClose} aria-label="Close modal" className="absolute top-4 right-4 p-1.5 rounded-lg text-ink-muted hover:bg-ivory-hover">
           <X className="w-5 h-5" />
         </button>
 
@@ -130,58 +112,28 @@ export default function DeliverableForm({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="del-project" className={labelClass}>
-              Project <span className="text-crimson">*</span>
-            </label>
-            <select
-              id="del-project"
-              name="project"
-              required
-              value={formData.project}
-              onChange={handleChange}
-              disabled={Boolean(preselectedProjectId && !isEdit)}
-              className={inputClass}
-            >
+            <label htmlFor="del-project" className="label-text">Project <span className="text-crimson">*</span></label>
+            <select id="del-project" name="project" required value={formData.project} onChange={handleChange} disabled={Boolean(preselectedProjectId && !isEdit)} className="input-box">
               <option value="">-- Select Project --</option>
-              {projects.map((p) => (
-                <option key={p._id} value={p._id}>
-                  {p.title}
-                </option>
-              ))}
+              {projects.map((p) => <option key={p._id} value={p._id}>{p.title}</option>)}
             </select>
             {errors.project && <p className="text-xs text-crimson mt-1">{errors.project}</p>}
           </div>
 
           <div>
-            <label htmlFor="del-title" className={labelClass}>
-              Deliverable Title <span className="text-crimson">*</span>
-            </label>
-            <input
-              id="del-title"
-              type="text"
-              name="title"
-              required
-              value={formData.title}
-              onChange={handleChange}
-              placeholder="e.g. Final Figma Prototype"
-              className={inputClass}
-            />
+            <label htmlFor="del-title" className="label-text">Deliverable Title <span className="text-crimson">*</span></label>
+            <input id="del-title" type="text" name="title" required value={formData.title} onChange={handleChange} placeholder="e.g. Final Figma Prototype" className="input-box" />
             {errors.title && <p className="text-xs text-crimson mt-1">{errors.title}</p>}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="del-dueDate" className={labelClass}>
-                Due Date
-              </label>
-              <input id="del-dueDate" type="date" name="dueDate" value={formData.dueDate} onChange={handleChange} className={inputClass} />
+              <label htmlFor="del-dueDate" className="label-text">Due Date</label>
+              <input id="del-dueDate" type="date" name="dueDate" value={formData.dueDate} onChange={handleChange} className="input-box" />
             </div>
-
             <div>
-              <label htmlFor="del-status" className={labelClass}>
-                Status
-              </label>
-              <select id="del-status" name="status" value={formData.status} onChange={handleChange} className={inputClass}>
+              <label htmlFor="del-status" className="label-text">Status</label>
+              <select id="del-status" name="status" value={formData.status} onChange={handleChange} className="input-box">
                 <option value="Pending">Pending</option>
                 <option value="Submitted">Submitted</option>
                 <option value="Approved">Approved</option>
@@ -191,64 +143,28 @@ export default function DeliverableForm({
           </div>
 
           <div>
-            <label htmlFor="del-fileUrl" className={labelClass}>
-              Attachment Link (URL)
-            </label>
-            <input
-              id="del-fileUrl"
-              type="url"
-              name="fileUrl"
-              value={formData.fileUrl}
-              onChange={handleChange}
-              placeholder="https://drive.google.com/..."
-              className={inputClass}
-            />
+            <label htmlFor="del-fileUrl" className="label-text">Attachment Link (URL)</label>
+            <input id="del-fileUrl" type="url" name="fileUrl" value={formData.fileUrl} onChange={handleChange} placeholder="https://drive.google.com/..." className="input-box" />
             {errors.fileUrl && <p className="text-xs text-crimson mt-1">{errors.fileUrl}</p>}
           </div>
 
           <div>
-            <label htmlFor="del-description" className={labelClass}>
-              Description
-            </label>
-            <textarea
-              id="del-description"
-              name="description"
-              rows={2}
-              value={formData.description}
-              onChange={handleChange}
-              placeholder="Deliverable details..."
-              className={inputClass}
-            />
+            <label htmlFor="del-description" className="label-text">Description</label>
+            <textarea id="del-description" name="description" rows={2} value={formData.description} onChange={handleChange} placeholder="Deliverable details..." className="input-box" />
           </div>
 
           {formData.status === "Revision Required" && (
             <div>
-              <label htmlFor="del-revision" className={labelClass}>
-                Revision Notes
-              </label>
-              <textarea
-                id="del-revision"
-                name="revisionNotes"
-                rows={2}
-                value={formData.revisionNotes}
-                onChange={handleChange}
-                placeholder="Requested changes..."
-                className={inputClass}
-              />
+              <label htmlFor="del-revision" className="label-text">Revision Notes</label>
+              <textarea id="del-revision" name="revisionNotes" rows={2} value={formData.revisionNotes} onChange={handleChange} placeholder="Requested changes..." className="input-box" />
             </div>
           )}
 
           <div className="flex justify-end gap-2 pt-3 border-t border-ivory-border">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-ivory-border hover:bg-ivory-hover">
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-plum text-white hover:bg-plum-light disabled:opacity-70"
-            >
+            <button type="button" onClick={onClose} className="btn-outline">Cancel</button>
+            <button type="submit" disabled={loading} className="btn-plum">
               <Save className="w-4 h-4 text-clay" />
-              <span>{loading ? "Saving..." : isEdit ? "Update Deliverable" : "Save Deliverable"}</span>
+              {loading ? "Saving..." : isEdit ? "Update Deliverable" : "Save Deliverable"}
             </button>
           </div>
         </form>

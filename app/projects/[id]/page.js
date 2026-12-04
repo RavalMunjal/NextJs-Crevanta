@@ -4,21 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import {
-  ArrowLeft,
-  CheckSquare,
-  FileCheck,
-  CreditCard,
-  Clock,
-  AlertCircle,
-  Plus,
-  Edit,
-  Trash2,
-  ExternalLink,
-  CheckCircle2,
-  Download,
-  FileText,
-} from "lucide-react";
+import { ArrowLeft, CheckSquare, FileCheck, CreditCard, Clock, AlertCircle, Plus, Edit, Trash2, ExternalLink, CheckCircle2, Download, FileText } from "lucide-react";
 import Loading from "@/components/Loading";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
@@ -32,7 +18,6 @@ import { formatINR } from "@/lib/calculations";
 import { generateProjectSummaryPDF } from "@/lib/exportReports";
 import { generatePaymentReceiptPDF } from "@/lib/pdfReceipt";
 
-// Single project workspace with tabs for overview, tasks, deliverables, payments, and activity
 export default function ProjectDetailsPage() {
   const { id } = useParams();
   const router = useRouter();
@@ -76,7 +61,6 @@ export default function ProjectDetailsPage() {
     loadWorkspace();
   }, [id, reloadCount]);
 
-  // Shared helper for quick PATCH/DELETE calls inside the workspace
   async function sendRequest(url, method, body, successMessage) {
     try {
       const options = { method };
@@ -93,8 +77,7 @@ export default function ProjectDetailsPage() {
       toast.success(successMessage);
       reloadWorkspace();
       return true;
-    } catch (err) {
-      console.error("Request error:", err);
+    } catch {
       toast.error("Network error");
       return false;
     }
@@ -113,16 +96,8 @@ export default function ProjectDetailsPage() {
 
   if (loading) return <Loading message="Loading CREVANTA Project Workspace..." />;
   if (error) return <ErrorState message={error} onRetry={reloadWorkspace} />;
-
-  if (!workspace?.project) {
-    return (
-      <EmptyState
-        title="Project Workspace Not Found"
-        description="The requested project does not exist or has been removed."
-        actionText="Back to Projects"
-        actionHref="/projects"
-      />
-    );
+  if (!workspace || !workspace.project) {
+    return <EmptyState title="Project Workspace Not Found" description="The requested project does not exist or has been removed." actionText="Back to Projects" actionHref="/projects" />;
   }
 
   const { project, tasks = [], deliverables = [], payments = [], activities = [], financialSummary = {} } = workspace;
@@ -139,7 +114,6 @@ export default function ProjectDetailsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header & Quick Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-ivory-border">
         <div className="flex items-start gap-3">
           <Link href="/projects" className="p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-ivory-hover mt-0.5" aria-label="Back to projects">
@@ -163,64 +137,31 @@ export default function ProjectDetailsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={project.status}
-            onChange={(e) => sendRequest(`/api/projects/${id}`, "PATCH", { status: e.target.value }, `Status updated to ${e.target.value}`)}
-            aria-label="Update project status"
-            className="px-3 py-2 text-xs font-semibold rounded-lg border border-ivory-border bg-white text-ink"
-          >
+          <select value={project.status} onChange={(e) => sendRequest(`/api/projects/${id}`, "PATCH", { status: e.target.value }, `Status updated to ${e.target.value}`)} aria-label="Update project status" className="input-box w-auto text-xs font-semibold">
             <option value="Planning">Status: Planning</option>
             <option value="In Progress">Status: In Progress</option>
             <option value="On Hold">Status: On Hold</option>
             <option value="Completed">Status: Completed</option>
             <option value="Cancelled">Status: Cancelled</option>
           </select>
-
-          <select
-            value={project.priority}
-            onChange={(e) => sendRequest(`/api/projects/${id}`, "PATCH", { priority: e.target.value }, `Priority updated to ${e.target.value}`)}
-            aria-label="Update project priority"
-            className="px-3 py-2 text-xs font-semibold rounded-lg border border-ivory-border bg-white text-ink"
-          >
+          <select value={project.priority} onChange={(e) => sendRequest(`/api/projects/${id}`, "PATCH", { priority: e.target.value }, `Priority updated to ${e.target.value}`)} aria-label="Update project priority" className="input-box w-auto text-xs font-semibold">
             <option value="Low">Priority: Low</option>
             <option value="Medium">Priority: Medium</option>
             <option value="High">Priority: High</option>
           </select>
-
-          <button
-            type="button"
-            onClick={() => generateProjectSummaryPDF(project, tasks, deliverables, payments)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-clay text-white hover:bg-clay-dark shadow-sm"
-          >
-            <FileText className="w-3.5 h-3.5" /> Summary PDF
-          </button>
-          <Link href={`/projects/${project._id}/edit`} className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-ivory-border bg-white text-ink hover:bg-ivory-hover">
-            <Edit className="w-3.5 h-3.5" /> Edit
-          </Link>
+          <button type="button" onClick={() => generateProjectSummaryPDF(project, tasks, deliverables, payments)} className="btn-clay"><FileText className="w-3.5 h-3.5" /> Summary PDF</button>
+          <Link href={`/projects/${project._id}/edit`} className="btn-outline"><Edit className="w-3.5 h-3.5" /> Edit</Link>
           <button type="button" onClick={() => setShowDeleteConfirm(true)} className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg text-crimson hover:bg-crimson-light">
             <Trash2 className="w-3.5 h-3.5" /> Delete
           </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 bg-white rounded-xl border border-ivory-border card-shadow">
-          <p className="text-xs font-semibold uppercase text-ink-muted mb-1">Agreed Contract Fee</p>
-          <p className="font-heading text-2xl font-bold text-ink">{formatINR(project.agreedAmount)}</p>
-          <span className="text-[11px] text-ink-muted mt-1 block">Budget estimate: {formatINR(project.budget || project.agreedAmount)}</span>
-        </div>
-        <div className="p-4 bg-white rounded-xl border border-ivory-border card-shadow">
-          <p className="text-xs font-semibold uppercase text-ink-muted mb-1">Total Received</p>
-          <p className="font-heading text-2xl font-bold text-sage">{formatINR(financialSummary.totalPaid || 0)}</p>
-          <span className="text-[11px] font-medium text-sage mt-1 block">Status: {financialSummary.status || "Unpaid"}</span>
-        </div>
-        <div className="p-4 bg-white rounded-xl border border-ivory-border card-shadow">
-          <p className="text-xs font-semibold uppercase text-ink-muted mb-1">Outstanding Due</p>
-          <p className="font-heading text-2xl font-bold text-crimson">{formatINR(financialSummary.outstanding || 0)}</p>
-          <span className="text-[11px] text-ink-muted mt-1 block">Remaining balance</span>
-        </div>
-        <div className="p-4 bg-white rounded-xl border border-ivory-border card-shadow">
+        <div className="card-box p-4"><p className="text-xs font-semibold uppercase text-ink-muted mb-1">Agreed Contract Fee</p><p className="font-heading text-2xl font-bold text-ink">{formatINR(project.agreedAmount)}</p><span className="text-[11px] text-ink-muted mt-1 block">Budget estimate: {formatINR(project.budget || project.agreedAmount)}</span></div>
+        <div className="card-box p-4"><p className="text-xs font-semibold uppercase text-ink-muted mb-1">Total Received</p><p className="font-heading text-2xl font-bold text-sage">{formatINR(financialSummary.totalPaid || 0)}</p><span className="text-[11px] font-medium text-sage mt-1 block">Status: {financialSummary.status || "Unpaid"}</span></div>
+        <div className="card-box p-4"><p className="text-xs font-semibold uppercase text-ink-muted mb-1">Outstanding Due</p><p className="font-heading text-2xl font-bold text-crimson">{formatINR(financialSummary.outstanding || 0)}</p><span className="text-[11px] text-ink-muted mt-1 block">Remaining balance</span></div>
+        <div className="card-box p-4">
           <p className="text-xs font-semibold uppercase text-ink-muted mb-1">Project Deadline</p>
           <p className={`font-heading text-xl font-bold flex items-center gap-1.5 ${overdue ? "text-crimson" : "text-ink"}`}>
             {overdue && <AlertCircle className="w-5 h-5 text-crimson" />}
@@ -230,94 +171,61 @@ export default function ProjectDetailsPage() {
         </div>
       </div>
 
-      {/* Progress Bar */}
-      <div className="p-5 bg-white rounded-xl border border-ivory-border card-shadow">
+      <div className="card-box p-5">
         <div className="flex items-center justify-between mb-2">
           <span className="font-heading text-sm font-bold text-ink">Task &amp; Milestone Completion</span>
-          <span className="text-xs text-ink-muted font-medium">
-            <span className="font-mono font-bold text-ink">{completedTasks}/{tasks.length}</span> tasks completed
-          </span>
+          <span className="text-xs text-ink-muted font-medium"><span className="font-mono font-bold text-ink">{completedTasks}/{tasks.length}</span> tasks completed</span>
         </div>
         <ProgressBar progress={project.progress || 0} size="lg" />
       </div>
 
-      {/* Tabs Navigation */}
       <div className="border-b border-ivory-border">
         <nav className="flex gap-4 sm:gap-6 overflow-x-auto text-sm font-medium">
           {tabs.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={`pb-3 border-b-2 flex items-center gap-1.5 whitespace-nowrap ${
-                activeTab === tab.key ? "border-plum text-plum font-bold" : "border-transparent text-ink-muted hover:text-ink"
-              }`}
-            >
+            <button key={tab.key} type="button" onClick={() => setActiveTab(tab.key)} className={`pb-3 border-b-2 flex items-center gap-1.5 whitespace-nowrap ${activeTab === tab.key ? "border-plum text-plum font-bold" : "border-transparent text-ink-muted hover:text-ink"}`}>
               <span>{tab.label}</span>
-              {tab.count !== undefined && (
-                <span className="px-1.5 py-0.5 rounded-full text-[11px] font-mono bg-ivory-hover text-ink">{tab.count}</span>
-              )}
+              {tab.count !== undefined && <span className="px-1.5 py-0.5 rounded-full text-[11px] font-mono bg-ivory-hover text-ink">{tab.count}</span>}
             </button>
           ))}
         </nav>
       </div>
 
-      {/* Overview Tab */}
       {activeTab === "overview" && (
         <div className="space-y-6">
-          <div className="p-6 bg-white rounded-xl border border-ivory-border card-shadow">
+          <div className="card-box p-6">
             <h3 className="font-heading text-base font-bold text-plum mb-3">Project Scope &amp; Details</h3>
-            <p className="text-sm text-ink leading-relaxed whitespace-pre-wrap">
-              {project.description || "No detailed description provided for this project."}
-            </p>
+            <p className="text-sm text-ink leading-relaxed whitespace-pre-wrap">{project.description || "No detailed description provided for this project."}</p>
           </div>
           {project.client && (
-            <div className="p-6 bg-white rounded-xl border border-ivory-border card-shadow">
+            <div className="card-box p-6">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-heading text-base font-bold text-plum">Client Information</h3>
-                <Link href={`/clients/${project.client._id}`} className="text-xs font-semibold text-plum hover:text-clay hover:underline">
-                  View Client Profile →
-                </Link>
+                <Link href={`/clients/${project.client._id}`} className="text-xs font-semibold text-plum hover:text-clay hover:underline">View Client Profile →</Link>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-                <div><span className="text-xs font-semibold uppercase text-ink-muted block mb-1">Client Name</span><p className="font-semibold text-ink">{project.client.fullName}</p></div>
-                <div><span className="text-xs font-semibold uppercase text-ink-muted block mb-1">Company</span><p className="text-ink">{project.client.company || "Independent"}</p></div>
-                <div><span className="text-xs font-semibold uppercase text-ink-muted block mb-1">Email</span><p className="text-ink">{project.client.email}</p></div>
+                <div><span className="label-text text-ink-muted">Client Name</span><p className="font-semibold text-ink">{project.client.fullName}</p></div>
+                <div><span className="label-text text-ink-muted">Company</span><p className="text-ink">{project.client.company || "Independent"}</p></div>
+                <div><span className="label-text text-ink-muted">Email</span><p className="text-ink">{project.client.email}</p></div>
               </div>
             </div>
           )}
         </div>
       )}
 
-      {/* Tasks Tab */}
       {activeTab === "tasks" && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-heading text-base font-bold text-ink">Tasks &amp; Milestones ({tasks.length})</h3>
-            <button type="button" onClick={() => setTaskModal({ open: true, item: null })} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg bg-plum text-white hover:bg-plum-light">
-              <Plus className="w-3.5 h-3.5 text-clay" /> Add Task / Milestone
-            </button>
+            <button type="button" onClick={() => setTaskModal({ open: true, item: null })} className="btn-plum"><Plus className="w-3.5 h-3.5 text-clay" /> Add Task / Milestone</button>
           </div>
-
           {tasks.length === 0 ? (
-            <EmptyState
-              icon={CheckSquare}
-              title="No tasks or milestones added"
-              description="Add tasks or milestones right here to automatically track project progress."
-              actionText="Add Task"
-              onAction={() => setTaskModal({ open: true, item: null })}
-            />
+            <EmptyState icon={CheckSquare} title="No tasks or milestones added" description="Add tasks or milestones right here to automatically track project progress." actionText="Add Task" onAction={() => setTaskModal({ open: true, item: null })} />
           ) : (
-            <div className="bg-white rounded-xl border border-ivory-border card-shadow overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
+            <div className="table-box">
+              <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="bg-ivory border-b border-ivory-border text-xs uppercase font-semibold text-ink-muted">
-                    <th className="py-3 px-4">Title</th>
-                    <th className="py-3 px-4">Type</th>
-                    <th className="py-3 px-4">Priority</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Due Date</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                  <tr className="table-head">
+                    <th className="py-3 px-4">Title</th><th className="py-3 px-4">Type</th><th className="py-3 px-4">Priority</th><th className="py-3 px-4">Status</th><th className="py-3 px-4">Due Date</th><th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-ivory-border">
@@ -327,25 +235,14 @@ export default function ProjectDetailsPage() {
                       <td className="py-3.5 px-4 text-xs"><span className="px-2 py-0.5 rounded bg-ivory border border-ivory-border">{task.type}</span></td>
                       <td className="py-3.5 px-4 text-xs"><span className={`px-2 py-0.5 rounded border ${getPriorityBadgeClasses(task.priority)}`}>{task.priority}</span></td>
                       <td className="py-3.5 px-4 text-xs">
-                        <select
-                          value={task.status}
-                          onChange={(e) => sendRequest(`/api/tasks/${task._id}`, "PATCH", { status: e.target.value }, `Task marked as ${e.target.value}`)}
-                          aria-label={`Change status for ${task.title}`}
-                          className="px-2 py-1 text-xs rounded border border-ivory-border bg-ivory/40 text-ink font-medium"
-                        >
-                          <option value="To Do">To Do</option>
-                          <option value="In Progress">In Progress</option>
-                          <option value="Completed">Completed</option>
+                        <select value={task.status} onChange={(e) => sendRequest(`/api/tasks/${task._id}`, "PATCH", { status: e.target.value }, `Task marked as ${e.target.value}`)} aria-label={`Change status for ${task.title}`} className="px-2 py-1 text-xs rounded border border-ivory-border bg-ivory/40 font-medium">
+                          <option value="To Do">To Do</option><option value="In Progress">In Progress</option><option value="Completed">Completed</option>
                         </select>
                       </td>
                       <td className="py-3.5 px-4 text-xs text-ink-muted">{formatDate(task.dueDate)}</td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <button type="button" onClick={() => setTaskModal({ open: true, item: task })} title="Edit Task" className="p-1.5 rounded text-ink-muted hover:text-ink hover:bg-ivory-hover mr-1">
-                          <Edit className="w-3.5 h-3.5" />
-                        </button>
-                        <button type="button" onClick={() => sendRequest(`/api/tasks/${task._id}`, "DELETE", null, "Task removed")} title="Delete Task" className="p-1.5 rounded text-crimson hover:bg-crimson-light">
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <button type="button" onClick={() => setTaskModal({ open: true, item: task })} title="Edit Task" className="p-1.5 rounded text-ink-muted hover:bg-ivory-hover mr-1"><Edit className="w-3.5 h-3.5" /></button>
+                        <button type="button" onClick={() => sendRequest(`/api/tasks/${task._id}`, "DELETE", null, "Task removed")} title="Delete Task" className="p-1.5 rounded text-crimson hover:bg-crimson-light"><Trash2 className="w-3.5 h-3.5" /></button>
                       </td>
                     </tr>
                   ))}
@@ -356,35 +253,20 @@ export default function ProjectDetailsPage() {
         </div>
       )}
 
-      {/* Deliverables Tab */}
       {activeTab === "deliverables" && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-heading text-base font-bold text-ink">Project Deliverables ({deliverables.length})</h3>
-            <button type="button" onClick={() => setDeliverableModal({ open: true, item: null })} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg bg-plum text-white hover:bg-plum-light">
-              <Plus className="w-3.5 h-3.5 text-clay" /> Add Deliverable
-            </button>
+            <button type="button" onClick={() => setDeliverableModal({ open: true, item: null })} className="btn-plum"><Plus className="w-3.5 h-3.5 text-clay" /> Add Deliverable</button>
           </div>
-
           {deliverables.length === 0 ? (
-            <EmptyState
-              icon={FileCheck}
-              title="No deliverables created"
-              description="Add deliverables for this project to track submissions, links, and client approvals."
-              actionText="Add Deliverable"
-              onAction={() => setDeliverableModal({ open: true, item: null })}
-            />
+            <EmptyState icon={FileCheck} title="No deliverables created" description="Add deliverables for this project to track submissions, links, and client approvals." actionText="Add Deliverable" onAction={() => setDeliverableModal({ open: true, item: null })} />
           ) : (
-            <div className="bg-white rounded-xl border border-ivory-border card-shadow overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
+            <div className="table-box">
+              <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="bg-ivory border-b border-ivory-border text-xs uppercase font-semibold text-ink-muted">
-                    <th className="py-3 px-4">Deliverable</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Due Date</th>
-                    <th className="py-3 px-4">Attachment</th>
-                    <th className="py-3 px-4">Revision Notes</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                  <tr className="table-head">
+                    <th className="py-3 px-4">Deliverable</th><th className="py-3 px-4">Status</th><th className="py-3 px-4">Due Date</th><th className="py-3 px-4">Attachment</th><th className="py-3 px-4">Revision Notes</th><th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-ivory-border">
@@ -394,22 +276,14 @@ export default function ProjectDetailsPage() {
                       <td className="py-3.5 px-4 text-xs"><span className={`px-2 py-0.5 rounded-full border ${getStatusBadgeClasses(del.status)}`}>{del.status}</span></td>
                       <td className="py-3.5 px-4 text-xs text-ink-muted">{formatDate(del.dueDate)}</td>
                       <td className="py-3.5 px-4 text-xs">
-                        {del.fileUrl ? (
-                          <a href={del.fileUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-plum font-semibold hover:text-clay hover:underline">
-                            Open Link <ExternalLink className="w-3 h-3" />
-                          </a>
-                        ) : <span className="text-ink-muted">None</span>}
+                        {del.fileUrl ? <a href={del.fileUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-plum font-semibold hover:underline">Open Link <ExternalLink className="w-3 h-3" /></a> : <span className="text-ink-muted">None</span>}
                       </td>
                       <td className="py-3.5 px-4 text-xs text-ink-muted truncate max-w-xs">{del.revisionNotes || "-"}</td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         {del.status !== "Approved" && (
-                          <button type="button" onClick={() => sendRequest(`/api/deliverables/${del._id}`, "PATCH", { status: "Approved" }, "Deliverable approved")} title="Approve Deliverable" className="p-1.5 rounded text-sage hover:bg-sage-light mr-1">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                          </button>
+                          <button type="button" onClick={() => sendRequest(`/api/deliverables/${del._id}`, "PATCH", { status: "Approved" }, "Deliverable approved")} title="Approve Deliverable" className="p-1.5 rounded text-sage hover:bg-sage-light mr-1"><CheckCircle2 className="w-3.5 h-3.5" /></button>
                         )}
-                        <button type="button" onClick={() => setDeliverableModal({ open: true, item: del })} title="Edit Deliverable" className="p-1.5 rounded text-ink-muted hover:text-ink hover:bg-ivory-hover">
-                          <Edit className="w-3.5 h-3.5" />
-                        </button>
+                        <button type="button" onClick={() => setDeliverableModal({ open: true, item: del })} title="Edit Deliverable" className="p-1.5 rounded text-ink-muted hover:bg-ivory-hover"><Edit className="w-3.5 h-3.5" /></button>
                       </td>
                     </tr>
                   ))}
@@ -420,35 +294,20 @@ export default function ProjectDetailsPage() {
         </div>
       )}
 
-      {/* Payments Tab */}
       {activeTab === "payments" && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-heading text-base font-bold text-ink">Payments &amp; Ledger ({payments.length})</h3>
-            <button type="button" onClick={() => setPaymentModal({ open: true, item: null })} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg bg-plum text-white hover:bg-plum-light">
-              <Plus className="w-3.5 h-3.5 text-clay" /> Record Payment
-            </button>
+            <button type="button" onClick={() => setPaymentModal({ open: true, item: null })} className="btn-plum"><Plus className="w-3.5 h-3.5 text-clay" /> Record Payment</button>
           </div>
-
           {payments.length === 0 ? (
-            <EmptyState
-              icon={CreditCard}
-              title="No payments recorded"
-              description="Record advance, partial, or final payments received for this project."
-              actionText="Record Payment"
-              onAction={() => setPaymentModal({ open: true, item: null })}
-            />
+            <EmptyState icon={CreditCard} title="No payments recorded" description="Record advance, partial, or final payments received for this project." actionText="Record Payment" onAction={() => setPaymentModal({ open: true, item: null })} />
           ) : (
-            <div className="bg-white rounded-xl border border-ivory-border card-shadow overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
+            <div className="table-box">
+              <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="bg-ivory border-b border-ivory-border text-xs uppercase font-semibold text-ink-muted">
-                    <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Amount</th>
-                    <th className="py-3 px-4">Type</th>
-                    <th className="py-3 px-4">Method</th>
-                    <th className="py-3 px-4">Reference No.</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                  <tr className="table-head">
+                    <th className="py-3 px-4">Date</th><th className="py-3 px-4">Amount</th><th className="py-3 px-4">Type</th><th className="py-3 px-4">Method</th><th className="py-3 px-4">Reference No.</th><th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-ivory-border">
@@ -460,15 +319,9 @@ export default function ProjectDetailsPage() {
                       <td className="py-3.5 px-4 text-xs text-ink-muted">{pmt.paymentMethod}</td>
                       <td className="py-3.5 px-4 text-xs font-mono text-ink-muted">{pmt.referenceNumber || "-"}</td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <button type="button" onClick={() => generatePaymentReceiptPDF(pmt)} title="Download Receipt PDF" className="p-1.5 rounded text-plum hover:bg-plum/10 mr-1">
-                          <Download className="w-3.5 h-3.5" />
-                        </button>
-                        <button type="button" onClick={() => setPaymentModal({ open: true, item: pmt })} title="Edit Payment" className="p-1.5 rounded text-ink-muted hover:text-ink hover:bg-ivory-hover mr-1">
-                          <Edit className="w-3.5 h-3.5" />
-                        </button>
-                        <button type="button" onClick={() => sendRequest(`/api/payments/${pmt._id}`, "DELETE", null, "Payment deleted and balance updated")} title="Delete Payment" className="p-1.5 rounded text-crimson hover:bg-crimson-light">
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <button type="button" onClick={() => generatePaymentReceiptPDF(pmt)} title="Download Receipt PDF" className="p-1.5 rounded text-plum hover:bg-plum/10 mr-1"><Download className="w-3.5 h-3.5" /></button>
+                        <button type="button" onClick={() => setPaymentModal({ open: true, item: pmt })} title="Edit Payment" className="p-1.5 rounded text-ink-muted hover:bg-ivory-hover mr-1"><Edit className="w-3.5 h-3.5" /></button>
+                        <button type="button" onClick={() => sendRequest(`/api/payments/${pmt._id}`, "DELETE", null, "Payment deleted and balance updated")} title="Delete Payment" className="p-1.5 rounded text-crimson hover:bg-crimson-light"><Trash2 className="w-3.5 h-3.5" /></button>
                       </td>
                     </tr>
                   ))}
@@ -479,21 +332,16 @@ export default function ProjectDetailsPage() {
         </div>
       )}
 
-      {/* Activity Tab */}
       {activeTab === "activity" && (
         <div className="space-y-4">
           <h3 className="font-heading text-base font-bold text-ink">Project Activity History</h3>
           {activities.length === 0 ? (
-            <div className="p-8 text-center bg-white rounded-xl border border-ivory-border text-xs text-ink-muted">
-              No activity logged yet for this project.
-            </div>
+            <div className="card-box p-8 text-center text-xs text-ink-muted">No activity logged yet for this project.</div>
           ) : (
-            <div className="bg-white rounded-xl border border-ivory-border card-shadow divide-y divide-ivory-border">
+            <div className="card-box divide-y divide-ivory-border">
               {activities.map((act) => (
                 <div key={act._id} className="p-4 flex items-start gap-3">
-                  <div className="p-2 rounded-full bg-ivory text-plum mt-0.5 border border-ivory-border">
-                    <Clock className="w-4 h-4" />
-                  </div>
+                  <div className="p-2 rounded-full bg-ivory text-plum mt-0.5 border border-ivory-border"><Clock className="w-4 h-4" /></div>
                   <div>
                     <h4 className="font-heading text-sm font-bold text-ink">{act.title}</h4>
                     <p className="text-xs text-ink-muted mt-0.5">{act.description}</p>
@@ -506,38 +354,10 @@ export default function ProjectDetailsPage() {
         </div>
       )}
 
-      {/* Modals preselected to this project */}
-      <TaskForm
-        isOpen={taskModal.open}
-        onClose={() => setTaskModal({ open: false, item: null })}
-        onSuccess={reloadWorkspace}
-        initialData={taskModal.item}
-        preselectedProjectId={project._id}
-      />
-      <DeliverableForm
-        isOpen={deliverableModal.open}
-        onClose={() => setDeliverableModal({ open: false, item: null })}
-        onSuccess={reloadWorkspace}
-        initialData={deliverableModal.item}
-        preselectedProjectId={project._id}
-      />
-      <PaymentForm
-        isOpen={paymentModal.open}
-        onClose={() => setPaymentModal({ open: false, item: null })}
-        onSuccess={reloadWorkspace}
-        initialData={paymentModal.item}
-        preselectedProjectId={project._id}
-      />
-
-      <ConfirmDialog
-        isOpen={showDeleteConfirm}
-        title="Delete Project Contract?"
-        message={`Are you sure you want to delete "${project.title}"? Deletion is blocked if tasks, deliverables, or payment records are linked.`}
-        confirmText="Confirm Delete"
-        isLoading={isDeleting}
-        onConfirm={handleDeleteConfirm}
-        onCancel={() => setShowDeleteConfirm(false)}
-      />
+      <TaskForm isOpen={taskModal.open} onClose={() => setTaskModal({ open: false, item: null })} onSuccess={reloadWorkspace} initialData={taskModal.item} preselectedProjectId={project._id} />
+      <DeliverableForm isOpen={deliverableModal.open} onClose={() => setDeliverableModal({ open: false, item: null })} onSuccess={reloadWorkspace} initialData={deliverableModal.item} preselectedProjectId={project._id} />
+      <PaymentForm isOpen={paymentModal.open} onClose={() => setPaymentModal({ open: false, item: null })} onSuccess={reloadWorkspace} initialData={paymentModal.item} preselectedProjectId={project._id} />
+      <ConfirmDialog isOpen={showDeleteConfirm} title="Delete Project Contract?" message={`Are you sure you want to delete "${project.title}"? Deletion is blocked if tasks, deliverables, or payment records are linked.`} confirmText="Confirm Delete" isLoading={isDeleting} onConfirm={handleDeleteConfirm} onCancel={() => setShowDeleteConfirm(false)} />
     </div>
   );
 }

@@ -8,9 +8,7 @@ export const runtime = "nodejs";
 
 const ALLOWED_STATUSES = ["Pending", "Submitted", "Approved", "Revision Required"];
 
-/**
- * GET /api/deliverables/[id]
- */
+// GET /api/deliverables/[id] - Fetch a single deliverable
 export async function GET(request, { params }) {
   try {
     const { id } = params;
@@ -33,10 +31,7 @@ export async function GET(request, { params }) {
   }
 }
 
-/**
- * PATCH /api/deliverables/[id]
- * Submit, resubmit, approve, request revision, or edit deliverable details
- */
+// PATCH /api/deliverables/[id] - Update or submit deliverable status
 export async function PATCH(request, { params }) {
   try {
     const { id } = params;
@@ -152,9 +147,7 @@ export async function PATCH(request, { params }) {
   }
 }
 
-/**
- * DELETE /api/deliverables/[id]
- */
+// DELETE /api/deliverables/[id] - Delete a deliverable
 export async function DELETE(request, { params }) {
   try {
     const { id } = params;

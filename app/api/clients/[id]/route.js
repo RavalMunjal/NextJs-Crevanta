@@ -9,10 +9,7 @@ import mongoose from "mongoose";
 
 export const runtime = "nodejs";
 
-/**
- * GET /api/clients/[id]
- * Fetch client details, associated projects, payment history, and financial summary
- */
+// GET /api/clients/[id] - Fetch client profile, projects, and payments
 export async function GET(request, { params }) {
   try {
     const { id } = params;
@@ -39,10 +36,10 @@ export async function GET(request, { params }) {
       })
       .sort({ paymentDate: -1 });
 
-    const totalAgreed = projects.reduce(
-      (sum, p) => sum + (Number(p.agreedAmount) || 0),
-      0
-    );
+    let totalAgreed = 0;
+    for (const proj of projects) {
+      totalAgreed += Number(proj.agreedAmount) || 0;
+    }
 
     const summary = calculateBalance(totalAgreed, payments);
 
@@ -64,10 +61,7 @@ export async function GET(request, { params }) {
   }
 }
 
-/**
- * PATCH /api/clients/[id]
- * Update an existing client profile and record update activity
- */
+// PATCH /api/clients/[id] - Update a client profile
 export async function PATCH(request, { params }) {
   try {
     const { id } = params;
@@ -124,10 +118,7 @@ export async function PATCH(request, { params }) {
   }
 }
 
-/**
- * DELETE /api/clients/[id]
- * Safe deletion: prevent deleting clients with associated projects or financial records
- */
+// DELETE /api/clients/[id] - Only allow delete if client has no projects
 export async function DELETE(request, { params }) {
   try {
     const { id } = params;

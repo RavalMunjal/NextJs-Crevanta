@@ -4,19 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import {
-  ArrowLeft,
-  Building2,
-  Mail,
-  Phone,
-  MapPin,
-  Briefcase,
-  CreditCard,
-  Plus,
-  Edit,
-  Trash2,
-  Download,
-} from "lucide-react";
+import { ArrowLeft, Building2, Mail, Phone, MapPin, Briefcase, CreditCard, Plus, Edit, Trash2, Download } from "lucide-react";
 import Loading from "@/components/Loading";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
@@ -26,7 +14,6 @@ import { formatDate, getStatusBadgeClasses, getPriorityBadgeClasses } from "@/li
 import { formatINR } from "@/lib/calculations";
 import { generatePaymentReceiptPDF } from "@/lib/pdfReceipt";
 
-// Client profile page showing contact details, projects, and payment receipts
 export default function ClientDetailsPage() {
   const { id } = useParams();
   const router = useRouter();
@@ -66,9 +53,8 @@ export default function ClientDetailsPage() {
       setIsDeleting(true);
       const res = await fetch(`/api/clients/${id}`, { method: "DELETE" });
       const result = await res.json();
-      if (!res.ok || !result.success) {
-        throw new Error(result.message || "Cannot delete client");
-      }
+      if (!res.ok || !result.success) throw new Error(result.message || "Cannot delete client");
+
       toast.success("Client deleted successfully");
       router.push("/clients");
       router.refresh();
@@ -83,15 +69,8 @@ export default function ClientDetailsPage() {
   if (loading) return <Loading message="Loading client profile and billing details..." />;
   if (error) return <ErrorState message={error} onRetry={() => setReloadCount((c) => c + 1)} />;
 
-  if (!data?.client) {
-    return (
-      <EmptyState
-        title="Client Not Found"
-        description="The requested client record does not exist or may have been deleted."
-        actionText="Back to Clients"
-        actionHref="/clients"
-      />
-    );
+  if (!data || !data.client) {
+    return <EmptyState title="Client Not Found" description="The requested client record does not exist or may have been deleted." actionText="Back to Clients" actionHref="/clients" />;
   }
 
   const { client, projects = [], payments = [], financialSummary = {} } = data;
@@ -107,9 +86,7 @@ export default function ClientDetailsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-heading text-2xl font-bold text-plum">{client.fullName}</h1>
               {client.company && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-mauve-light text-mauve-dark border border-mauve/20">
-                  {client.company}
-                </span>
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-mauve-light text-mauve-dark border border-mauve/20">{client.company}</span>
               )}
             </div>
             <p className="text-xs text-ink-muted mt-0.5">Client added on {formatDate(client.createdAt)}</p>
@@ -117,110 +94,62 @@ export default function ClientDetailsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/projects/new?clientId=${client._id}`} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg bg-plum text-white hover:bg-plum-light shadow-sm">
-            <Plus className="w-4 h-4 text-clay" /> Create Project
-          </Link>
-          <Link href={`/clients/${client._id}/edit`} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-ivory-border bg-white text-ink hover:bg-ivory-hover">
-            <Edit className="w-4 h-4" /> Edit
-          </Link>
+          <Link href={`/projects/new?clientId=${client._id}`} className="btn-plum"><Plus className="w-4 h-4 text-clay" /> Create Project</Link>
+          <Link href={`/clients/${client._id}/edit`} className="btn-outline"><Edit className="w-4 h-4" /> Edit</Link>
           <button type="button" onClick={() => setShowDeleteConfirm(true)} className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg text-crimson hover:bg-crimson-light">
             <Trash2 className="w-4 h-4" /> Delete
           </button>
         </div>
       </div>
 
-      {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 bg-white rounded-xl border border-ivory-border card-shadow">
-          <p className="text-xs font-semibold uppercase text-ink-muted mb-1">Total Projects</p>
-          <p className="font-heading text-2xl font-bold text-ink">{financialSummary.totalProjects || 0}</p>
-          <span className="text-xs text-ink-muted mt-1 block">Associated contracts</span>
-        </div>
-        <div className="p-4 bg-white rounded-xl border border-ivory-border card-shadow">
-          <p className="text-xs font-semibold uppercase text-ink-muted mb-1">Total Agreed Value</p>
-          <p className="font-heading text-2xl font-bold text-ink">{formatINR(financialSummary.totalAgreedPaise || 0)}</p>
-          <span className="text-xs text-ink-muted mt-1 block">Combined project fees</span>
-        </div>
-        <div className="p-4 bg-white rounded-xl border border-ivory-border card-shadow">
-          <p className="text-xs font-semibold uppercase text-ink-muted mb-1">Total Collected</p>
-          <p className="font-heading text-2xl font-bold text-sage">{formatINR(financialSummary.totalPaidPaise || 0)}</p>
-          <span className="text-xs text-sage font-medium mt-1 block">Cleared payments</span>
-        </div>
-        <div className="p-4 bg-white rounded-xl border border-ivory-border card-shadow">
-          <p className="text-xs font-semibold uppercase text-ink-muted mb-1">Outstanding Due</p>
-          <p className="font-heading text-2xl font-bold text-crimson">{formatINR(financialSummary.outstandingPaise || 0)}</p>
-          <span className="text-xs text-ink-muted mt-1 block">Status: {financialSummary.paymentStatus || "Unpaid"}</span>
-        </div>
+        <div className="card-box p-4"><p className="text-xs font-semibold uppercase text-ink-muted mb-1">Total Projects</p><p className="font-heading text-2xl font-bold text-ink">{financialSummary.totalProjects || 0}</p><span className="text-xs text-ink-muted mt-1 block">Associated contracts</span></div>
+        <div className="card-box p-4"><p className="text-xs font-semibold uppercase text-ink-muted mb-1">Total Agreed Value</p><p className="font-heading text-2xl font-bold text-ink">{formatINR(financialSummary.totalAgreedPaise || 0)}</p><span className="text-xs text-ink-muted mt-1 block">Combined project fees</span></div>
+        <div className="card-box p-4"><p className="text-xs font-semibold uppercase text-ink-muted mb-1">Total Collected</p><p className="font-heading text-2xl font-bold text-sage">{formatINR(financialSummary.totalPaidPaise || 0)}</p><span className="text-xs text-sage font-medium mt-1 block">Cleared payments</span></div>
+        <div className="card-box p-4"><p className="text-xs font-semibold uppercase text-ink-muted mb-1">Outstanding Due</p><p className="font-heading text-2xl font-bold text-crimson">{formatINR(financialSummary.outstandingPaise || 0)}</p><span className="text-xs text-ink-muted mt-1 block">Status: {financialSummary.paymentStatus || "Unpaid"}</span></div>
       </div>
 
-      {/* Contact Information */}
-      <div className="p-6 bg-white rounded-xl border border-ivory-border card-shadow">
-        <h2 className="font-heading text-base font-bold text-plum mb-4 pb-2 border-b border-ivory-border">
-          Contact &amp; Profile Information
-        </h2>
+      <div className="card-box p-6">
+        <h2 className="font-heading text-base font-bold text-plum mb-4 pb-2 border-b border-ivory-border">Contact &amp; Profile Information</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-sm">
           <div>
-            <span className="text-xs font-semibold uppercase text-ink-muted block mb-1">Email Address</span>
-            <div className="flex items-center gap-1.5 text-ink font-medium">
-              <Mail className="w-4 h-4 text-mauve flex-shrink-0" />
-              <a href={`mailto:${client.email}`} className="hover:text-plum underline truncate">{client.email}</a>
-            </div>
+            <span className="label-text text-ink-muted">Email Address</span>
+            <div className="flex items-center gap-1.5 text-ink font-medium"><Mail className="w-4 h-4 text-mauve flex-shrink-0" /><a href={`mailto:${client.email}`} className="hover:text-plum underline truncate">{client.email}</a></div>
           </div>
           <div>
-            <span className="text-xs font-semibold uppercase text-ink-muted block mb-1">Phone Number</span>
-            <div className="flex items-center gap-1.5 text-ink font-medium">
-              <Phone className="w-4 h-4 text-mauve flex-shrink-0" />
-              <span>{client.phone || "Not provided"}</span>
-            </div>
+            <span className="label-text text-ink-muted">Phone Number</span>
+            <div className="flex items-center gap-1.5 text-ink font-medium"><Phone className="w-4 h-4 text-mauve flex-shrink-0" /><span>{client.phone || "Not provided"}</span></div>
           </div>
           <div>
-            <span className="text-xs font-semibold uppercase text-ink-muted block mb-1">Company / Business</span>
-            <div className="flex items-center gap-1.5 text-ink font-medium">
-              <Building2 className="w-4 h-4 text-mauve flex-shrink-0" />
-              <span>{client.company || "Independent Client"}</span>
-            </div>
+            <span className="label-text text-ink-muted">Company / Business</span>
+            <div className="flex items-center gap-1.5 text-ink font-medium"><Building2 className="w-4 h-4 text-mauve flex-shrink-0" /><span>{client.company || "Independent Client"}</span></div>
           </div>
           <div>
-            <span className="text-xs font-semibold uppercase text-ink-muted block mb-1">Address</span>
-            <div className="flex items-start gap-1.5 text-ink">
-              <MapPin className="w-4 h-4 text-mauve mt-0.5 flex-shrink-0" />
-              <span className="text-xs leading-relaxed">{client.address || "No address on file"}</span>
-            </div>
+            <span className="label-text text-ink-muted">Address</span>
+            <div className="flex items-start gap-1.5 text-ink"><MapPin className="w-4 h-4 text-mauve mt-0.5 flex-shrink-0" /><span className="text-xs leading-relaxed">{client.address || "No address on file"}</span></div>
           </div>
         </div>
         {client.notes && (
           <div className="mt-4 pt-4 border-t border-ivory-border text-xs">
-            <span className="font-semibold uppercase text-ink-muted block mb-1">Notes</span>
+            <span className="label-text text-ink-muted">Notes</span>
             <p className="text-ink bg-ivory p-3 rounded-lg whitespace-pre-wrap">{client.notes}</p>
           </div>
         )}
       </div>
 
-      {/* Associated Projects */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Briefcase className="w-5 h-5 text-plum" />
-            <h2 className="font-heading text-lg font-bold text-ink">Client Projects ({projects.length})</h2>
-          </div>
-          <Link href={`/projects/new?clientId=${client._id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-plum hover:text-clay">
-            <Plus className="w-3.5 h-3.5" /> Add Project
-          </Link>
+          <div className="flex items-center gap-2"><Briefcase className="w-5 h-5 text-plum" /><h2 className="font-heading text-lg font-bold text-ink">Client Projects ({projects.length})</h2></div>
+          <Link href={`/projects/new?clientId=${client._id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-plum hover:text-clay"><Plus className="w-3.5 h-3.5" /> Add Project</Link>
         </div>
 
         {projects.length === 0 ? (
-          <EmptyState
-            icon={Briefcase}
-            title="No projects linked yet"
-            description="Start working with this client by creating their first project."
-            actionText="Create Project"
-            actionHref={`/projects/new?clientId=${client._id}`}
-          />
+          <EmptyState icon={Briefcase} title="No projects linked yet" description="Start working with this client by creating their first project." actionText="Create Project" actionHref={`/projects/new?clientId=${client._id}`} />
         ) : (
-          <div className="bg-white rounded-xl border border-ivory-border card-shadow overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
+          <div className="table-box">
+            <table className="w-full text-left text-sm">
               <thead>
-                <tr className="bg-ivory border-b border-ivory-border text-xs uppercase font-semibold text-ink-muted">
+                <tr className="table-head">
                   <th className="py-3 px-4">Project Title</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4">Priority</th>
@@ -233,21 +162,13 @@ export default function ClientDetailsPage() {
               <tbody className="divide-y divide-ivory-border">
                 {projects.map((proj) => (
                   <tr key={proj._id} className="hover:bg-ivory-hover/60">
-                    <td className="py-3.5 px-4 font-semibold text-ink">
-                      <Link href={`/projects/${proj._id}`} className="hover:text-plum">{proj.title}</Link>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getStatusBadgeClasses(proj.status)}`}>{proj.status}</span>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getPriorityBadgeClasses(proj.priority)}`}>{proj.priority}</span>
-                    </td>
+                    <td className="py-3.5 px-4 font-semibold text-ink"><Link href={`/projects/${proj._id}`} className="hover:text-plum">{proj.title}</Link></td>
+                    <td className="py-3.5 px-4"><span className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getStatusBadgeClasses(proj.status)}`}>{proj.status}</span></td>
+                    <td className="py-3.5 px-4"><span className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getPriorityBadgeClasses(proj.priority)}`}>{proj.priority}</span></td>
                     <td className="py-3.5 px-4 font-medium text-ink">{formatINR(proj.agreedAmount)}</td>
                     <td className="py-3.5 px-4"><ProgressBar progress={proj.progress || 0} size="sm" /></td>
                     <td className="py-3.5 px-4 text-xs text-ink-muted">{formatDate(proj.deadline)}</td>
-                    <td className="py-3.5 px-4 text-right">
-                      <Link href={`/projects/${proj._id}`} className="px-2.5 py-1 text-xs font-medium rounded-lg bg-plum text-white hover:bg-plum-light">Open</Link>
-                    </td>
+                    <td className="py-3.5 px-4 text-right"><Link href={`/projects/${proj._id}`} className="px-2.5 py-1 text-xs font-medium rounded-lg bg-plum text-white hover:bg-plum-light">Open</Link></td>
                   </tr>
                 ))}
               </tbody>
@@ -256,25 +177,19 @@ export default function ClientDetailsPage() {
         )}
       </div>
 
-      {/* Payment History */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CreditCard className="w-5 h-5 text-plum" />
-            <h2 className="font-heading text-lg font-bold text-ink">Payment History ({payments.length})</h2>
-          </div>
+          <div className="flex items-center gap-2"><CreditCard className="w-5 h-5 text-plum" /><h2 className="font-heading text-lg font-bold text-ink">Payment History ({payments.length})</h2></div>
           <Link href="/payments" className="text-xs font-semibold text-plum hover:text-clay">Manage All Payments →</Link>
         </div>
 
         {payments.length === 0 ? (
-          <div className="p-6 text-center bg-white rounded-xl border border-ivory-border card-shadow text-xs text-ink-muted">
-            No payments have been recorded for this client yet.
-          </div>
+          <div className="card-box p-6 text-center text-xs text-ink-muted">No payments have been recorded for this client yet.</div>
         ) : (
-          <div className="bg-white rounded-xl border border-ivory-border card-shadow overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
+          <div className="table-box">
+            <table className="w-full text-left text-sm">
               <thead>
-                <tr className="bg-ivory border-b border-ivory-border text-xs uppercase font-semibold text-ink-muted">
+                <tr className="table-head">
                   <th className="py-3 px-4">Payment Date</th>
                   <th className="py-3 px-4">Project</th>
                   <th className="py-3 px-4">Amount</th>
@@ -288,7 +203,7 @@ export default function ClientDetailsPage() {
                 {payments.map((pmt) => (
                   <tr key={pmt._id} className="hover:bg-ivory-hover/60">
                     <td className="py-3 px-4 text-xs text-ink-muted">{formatDate(pmt.paymentDate)}</td>
-                    <td className="py-3 px-4 font-medium text-ink">{pmt.project?.title || "N/A"}</td>
+                    <td className="py-3 px-4 font-medium text-ink">{pmt.project && pmt.project.title ? pmt.project.title : "N/A"}</td>
                     <td className="py-3 px-4 font-bold text-sage">{formatINR(pmt.amount)}</td>
                     <td className="py-3 px-4 text-xs"><span className="px-2 py-0.5 rounded-full bg-ivory border border-ivory-border">{pmt.paymentType}</span></td>
                     <td className="py-3 px-4 text-xs text-ink-muted">{pmt.paymentMethod}</td>

@@ -4,27 +4,11 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import { FileSpreadsheet, FileText, RotateCcw } from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
 import Loading from "@/components/Loading";
 import ErrorState from "@/components/ErrorState";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
-} from "recharts";
 import { formatINR, formatRsPlain } from "@/lib/calculations";
-import {
-  generateFinancialSummaryPDF,
-  generateProjectSummaryPDF,
-  generatePaymentsCSV,
-} from "@/lib/exportReports";
+import { generateFinancialSummaryPDF, generateProjectSummaryPDF, generatePaymentsCSV } from "@/lib/exportReports";
 
 export default function ReportsPage() {
   const [data, setData] = useState(null);
@@ -78,7 +62,7 @@ export default function ReportsPage() {
   }, [startDate, endDate, selectedClient, selectedStatus, reloadCount]);
 
   function handleExportCSV() {
-    const ok = generatePaymentsCSV(data?.rawPayments || []);
+    const ok = generatePaymentsCSV(data && data.rawPayments ? data.rawPayments : []);
     if (!ok) {
       toast.error("No payments match the active filters");
     } else {
@@ -90,13 +74,9 @@ export default function ReportsPage() {
     try {
       const res = await fetch(`/api/projects/${projectId}`);
       const result = await res.json();
-      if (result.success && result.data?.project) {
-        generateProjectSummaryPDF(
-          result.data.project,
-          result.data.tasks || [],
-          result.data.deliverables || [],
-          result.data.payments || []
-        );
+      if (result.success && result.data && result.data.project) {
+        const d = result.data;
+        generateProjectSummaryPDF(d.project, d.tasks || [], d.deliverables || [], d.payments || []);
         toast.success("Project Summary PDF downloaded!");
       }
     } catch {
@@ -126,32 +106,23 @@ export default function ReportsPage() {
   }));
 
   const hasFilters = Boolean(startDate || endDate || selectedClient || selectedStatus);
+  const noRevenue = charts.monthlyRevenue.every((m) => m.revenue === 0);
+  const noClientRevenue = clientChartData.length === 0 || clientChartData.every((c) => c.earnings === 0);
 
   return (
     <div className="space-y-6">
-      {/* Header & Export */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-ivory-border">
         <div>
           <h1 className="font-heading text-2xl sm:text-[30px] font-bold text-plum">Reports &amp; Analytics</h1>
-          <p className="text-xs sm:text-sm text-ink-muted mt-1">
-            Real-time charts and downloadable PDF / CSV reports from MongoDB.
-          </p>
+          <p className="text-xs sm:text-sm text-ink-muted mt-1">Real-time charts and downloadable PDF / CSV reports from MongoDB.</p>
         </div>
-
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={handleExportCSV} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-ivory-border bg-white text-ink hover:bg-ivory-hover">
-            <FileSpreadsheet className="w-4 h-4 text-plum" />
-            <span>Export CSV</span>
-          </button>
-          <button type="button" onClick={() => generateFinancialSummaryPDF(data)} className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-plum text-white hover:bg-plum-light">
-            <FileText className="w-4 h-4 text-clay" />
-            <span>Financial Summary PDF</span>
-          </button>
+          <button type="button" onClick={handleExportCSV} className="btn-outline"><FileSpreadsheet className="w-4 h-4 text-plum" /> Export CSV</button>
+          <button type="button" onClick={() => generateFinancialSummaryPDF(data)} className="btn-plum"><FileText className="w-4 h-4 text-clay" /> Financial Summary PDF</button>
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white p-4 rounded-xl border border-ivory-border card-shadow space-y-3">
+      <div className="card-box p-4 space-y-3">
         <div className="flex items-center justify-between text-xs font-bold uppercase text-ink">
           <span>Filters</span>
           {hasFilters && (
@@ -161,11 +132,11 @@ export default function ReportsPage() {
           )}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <select value={selectedClient} onChange={(e) => setSelectedClient(e.target.value)} className="px-2.5 py-2 text-xs rounded-lg border border-ivory-border bg-ivory/40">
+          <select value={selectedClient} onChange={(e) => setSelectedClient(e.target.value)} className="input-box text-xs">
             <option value="">All Clients</option>
             {clients.map((c) => <option key={c._id} value={c._id}>{c.fullName}</option>)}
           </select>
-          <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} className="px-2.5 py-2 text-xs rounded-lg border border-ivory-border bg-ivory/40">
+          <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} className="input-box text-xs">
             <option value="">All Statuses</option>
             <option value="Planning">Planning</option>
             <option value="In Progress">In Progress</option>
@@ -173,40 +144,24 @@ export default function ReportsPage() {
             <option value="Completed">Completed</option>
             <option value="Cancelled">Cancelled</option>
           </select>
-          <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="px-2.5 py-1.5 text-xs rounded-lg border border-ivory-border bg-ivory/40" />
-          <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="px-2.5 py-1.5 text-xs rounded-lg border border-ivory-border bg-ivory/40" />
+          <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="input-box text-xs" />
+          <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="input-box text-xs" />
         </div>
       </div>
 
-      {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 bg-white rounded-xl border border-ivory-border card-shadow">
-          <p className="text-xs font-semibold uppercase text-ink-muted">Contract Value</p>
-          <p className="font-heading text-2xl font-bold text-ink">{formatINR(summary.totalAgreedPaise)}</p>
-        </div>
-        <div className="p-4 bg-white rounded-xl border border-ivory-border card-shadow">
-          <p className="text-xs font-semibold uppercase text-ink-muted">Total Collected</p>
-          <p className="font-heading text-2xl font-bold text-sage">{formatINR(summary.totalPaidPaise)}</p>
-        </div>
-        <div className="p-4 bg-white rounded-xl border border-ivory-border card-shadow">
-          <p className="text-xs font-semibold uppercase text-ink-muted">Outstanding</p>
-          <p className="font-heading text-2xl font-bold text-crimson">{formatINR(summary.outstandingPaise)}</p>
-        </div>
-        <div className="p-4 bg-white rounded-xl border border-ivory-border card-shadow">
-          <p className="text-xs font-semibold uppercase text-ink-muted">Active / Completed</p>
-          <p className="font-heading text-2xl font-bold text-plum">{summary.activeProjects} / {summary.completedProjects}</p>
-        </div>
+        <div className="card-box p-4"><p className="text-xs font-semibold uppercase text-ink-muted">Contract Value</p><p className="font-heading text-2xl font-bold text-ink">{formatINR(summary.totalAgreedPaise)}</p></div>
+        <div className="card-box p-4"><p className="text-xs font-semibold uppercase text-ink-muted">Total Collected</p><p className="font-heading text-2xl font-bold text-sage">{formatINR(summary.totalPaidPaise)}</p></div>
+        <div className="card-box p-4"><p className="text-xs font-semibold uppercase text-ink-muted">Outstanding</p><p className="font-heading text-2xl font-bold text-crimson">{formatINR(summary.outstandingPaise)}</p></div>
+        <div className="card-box p-4"><p className="text-xs font-semibold uppercase text-ink-muted">Active / Completed</p><p className="font-heading text-2xl font-bold text-plum">{summary.activeProjects} / {summary.completedProjects}</p></div>
       </div>
 
-      {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="p-5 bg-white rounded-xl border border-ivory-border card-shadow">
+        <div className="card-box p-5">
           <h3 className="font-heading text-base font-bold text-ink mb-4">Monthly Revenue</h3>
           <div className="h-64">
-            {charts.monthlyRevenue.every((m) => m.revenue === 0) ? (
-              <div className="flex items-center justify-center h-full text-xs text-ink-muted border border-dashed border-ivory-border rounded-lg">
-                No revenue data available.
-              </div>
+            {noRevenue ? (
+              <div className="flex items-center justify-center h-full text-xs text-ink-muted border border-dashed border-ivory-border rounded-lg">No revenue data available.</div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={charts.monthlyRevenue}>
@@ -221,13 +176,11 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        <div className="p-5 bg-white rounded-xl border border-ivory-border card-shadow">
+        <div className="card-box p-5">
           <h3 className="font-heading text-base font-bold text-ink mb-4">Client Revenue</h3>
           <div className="h-64">
-            {clientChartData.every((c) => c.earnings === 0) || clientChartData.length === 0 ? (
-              <div className="flex items-center justify-center h-full text-xs text-ink-muted border border-dashed border-ivory-border rounded-lg">
-                No revenue data available.
-              </div>
+            {noClientRevenue ? (
+              <div className="flex items-center justify-center h-full text-xs text-ink-muted border border-dashed border-ivory-border rounded-lg">No revenue data available.</div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={clientChartData}>
@@ -242,13 +195,11 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        <div className="p-5 bg-white rounded-xl border border-ivory-border card-shadow">
+        <div className="card-box p-5">
           <h3 className="font-heading text-base font-bold text-ink mb-4">Project Status</h3>
           <div className="h-64">
             {charts.projectStatusDistribution.length === 0 ? (
-              <div className="flex items-center justify-center h-full text-xs text-ink-muted border border-dashed border-ivory-border rounded-lg">
-                No projects created yet.
-              </div>
+              <div className="flex items-center justify-center h-full text-xs text-ink-muted border border-dashed border-ivory-border rounded-lg">No projects created yet.</div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -263,13 +214,11 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        <div className="p-5 bg-white rounded-xl border border-ivory-border card-shadow">
+        <div className="card-box p-5">
           <h3 className="font-heading text-base font-bold text-ink mb-4">Task Completion ({taskStats.completed}/{taskStats.total})</h3>
           <div className="h-64">
             {taskChartData.length === 0 ? (
-              <div className="flex items-center justify-center h-full text-xs text-ink-muted border border-dashed border-ivory-border rounded-lg">
-                No tasks available.
-              </div>
+              <div className="flex items-center justify-center h-full text-xs text-ink-muted border border-dashed border-ivory-border rounded-lg">No tasks available.</div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -285,45 +234,38 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      {/* Project Breakdown Table */}
-      <div className="bg-white rounded-xl border border-ivory-border card-shadow overflow-hidden">
-        <div className="p-4 border-b border-ivory-border">
-          <h3 className="font-heading text-base font-bold text-ink">Project Financial Breakdown</h3>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="bg-ivory border-b border-ivory-border text-xs uppercase font-semibold text-ink-muted">
-                <th className="py-3 px-4">Project</th>
-                <th className="py-3 px-4">Client</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Agreed</th>
-                <th className="py-3 px-4">Collected</th>
-                <th className="py-3 px-4">Due</th>
-                <th className="py-3 px-4 text-right">PDF</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ivory-border">
-              {projectEarnings.length === 0 ? (
-                <tr><td colSpan={7} className="py-6 text-center text-xs text-ink-muted">No projects created yet.</td></tr>
-              ) : (
-                projectEarnings.map((p) => (
-                  <tr key={p.projectId} className="hover:bg-ivory-hover/60">
-                    <td className="py-3 px-4 font-semibold"><Link href={`/projects/${p.projectId}`} className="hover:text-plum">{p.title}</Link></td>
-                    <td className="py-3 px-4 text-xs text-ink-muted">{p.client}</td>
-                    <td className="py-3 px-4 text-xs">{p.status}</td>
-                    <td className="py-3 px-4">{formatINR(p.agreedPaise)}</td>
-                    <td className="py-3 px-4 font-bold text-sage">{formatINR(p.collectedPaise)}</td>
-                    <td className="py-3 px-4 font-bold text-crimson">{formatINR(p.duePaise)}</td>
-                    <td className="py-3 px-4 text-right">
-                      <button type="button" onClick={() => handleDownloadProjectPDF(p.projectId)} className="px-2.5 py-1 text-xs rounded bg-plum text-white">PDF</button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+      <div className="table-box">
+        <div className="p-4 border-b border-ivory-border"><h3 className="font-heading text-base font-bold text-ink">Project Financial Breakdown</h3></div>
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="table-head">
+              <th className="py-3 px-4">Project</th>
+              <th className="py-3 px-4">Client</th>
+              <th className="py-3 px-4">Status</th>
+              <th className="py-3 px-4">Agreed</th>
+              <th className="py-3 px-4">Collected</th>
+              <th className="py-3 px-4">Due</th>
+              <th className="py-3 px-4 text-right">PDF</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-ivory-border">
+            {projectEarnings.length === 0 ? (
+              <tr><td colSpan={7} className="py-6 text-center text-xs text-ink-muted">No projects created yet.</td></tr>
+            ) : (
+              projectEarnings.map((p) => (
+                <tr key={p.projectId} className="hover:bg-ivory-hover/60">
+                  <td className="py-3 px-4 font-semibold"><Link href={`/projects/${p.projectId}`} className="hover:text-plum">{p.title}</Link></td>
+                  <td className="py-3 px-4 text-xs text-ink-muted">{p.client}</td>
+                  <td className="py-3 px-4 text-xs">{p.status}</td>
+                  <td className="py-3 px-4">{formatINR(p.agreedPaise)}</td>
+                  <td className="py-3 px-4 font-bold text-sage">{formatINR(p.collectedPaise)}</td>
+                  <td className="py-3 px-4 font-bold text-crimson">{formatINR(p.duePaise)}</td>
+                  <td className="py-3 px-4 text-right"><button type="button" onClick={() => handleDownloadProjectPDF(p.projectId)} className="px-2.5 py-1 text-xs rounded bg-plum text-white">PDF</button></td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );

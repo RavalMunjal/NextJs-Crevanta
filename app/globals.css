@@ -3,7 +3,6 @@
 @tailwind utilities;
 
 :root {
-  /* CREVANTA — Modern Creative Workspace Color System */
   --color-primary: #302735;
   --color-primary-light: #43374A;
   --color-secondary: #826C7B;
@@ -38,7 +37,6 @@ code, pre, .font-mono {
   font-family: var(--font-plex-mono), monospace;
 }
 
-/* Clean custom scrollbar matching Warm Ivory & Dusty Mauve */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -54,7 +52,6 @@ code, pre, .font-mono {
   background: #826C7B;
 }
 
-/* Subtle editorial card styling */
 .card-shadow {
   box-shadow: 0 1px 3px 0 rgba(48, 39, 53, 0.05), 0 1px 2px 0 rgba(48, 39, 53, 0.03);
 }
@@ -64,4 +61,31 @@ code, pre, .font-mono {
 }
 .card-hover:hover {
   box-shadow: 0 6px 16px -2px rgba(48, 39, 53, 0.08);
+}
+
+@layer components {
+  .card-box {
+    @apply bg-white rounded-xl border border-ivory-border card-shadow;
+  }
+  .table-box {
+    @apply bg-white rounded-xl border border-ivory-border card-shadow overflow-x-auto;
+  }
+  .table-head {
+    @apply bg-ivory border-b border-ivory-border text-xs uppercase font-semibold text-ink-muted;
+  }
+  .input-box {
+    @apply w-full px-3 py-2 text-sm rounded-lg border border-ivory-border bg-ivory/40 focus:outline-none focus:ring-2 focus:ring-plum/20 focus:border-plum;
+  }
+  .label-text {
+    @apply block text-xs font-semibold uppercase tracking-wider text-ink mb-1;
+  }
+  .btn-plum {
+    @apply inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-plum text-white hover:bg-plum-light transition-colors shadow-sm disabled:opacity-60;
+  }
+  .btn-clay {
+    @apply inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-clay text-white hover:bg-clay-dark transition-colors shadow-sm disabled:opacity-60;
+  }
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-ivory-border bg-white text-ink hover:bg-ivory-hover transition-colors;
+  }
 }

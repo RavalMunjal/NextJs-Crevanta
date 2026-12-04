@@ -12,9 +12,7 @@ const ALLOWED_TYPES = ["Task", "Milestone"];
 const ALLOWED_PRIORITIES = ["Low", "Medium", "High"];
 const ALLOWED_STATUSES = ["To Do", "In Progress", "Completed"];
 
-/**
- * GET /api/tasks/[id]
- */
+// GET /api/tasks/[id] - Fetch a single task
 export async function GET(request, { params }) {
   try {
     const { id } = params;
@@ -37,10 +35,7 @@ export async function GET(request, { params }) {
   }
 }
 
-/**
- * PATCH /api/tasks/[id]
- * Update task details or change status, recalculating project progress automatically
- */
+// PATCH /api/tasks/[id] - Update task and recalculate project progress
 export async function PATCH(request, { params }) {
   try {
     const { id } = params;
@@ -137,10 +132,7 @@ export async function PATCH(request, { params }) {
   }
 }
 
-/**
- * DELETE /api/tasks/[id]
- * Remove task and recalculate project progress
- */
+// DELETE /api/tasks/[id] - Delete task and recalculate project progress
 export async function DELETE(request, { params }) {
   try {
     const { id } = params;

@@ -12,10 +12,7 @@ export const dynamic = "force-dynamic";
 const ALLOWED_STATUSES = ["Planning", "In Progress", "On Hold", "Completed", "Cancelled"];
 const ALLOWED_PRIORITIES = ["Low", "Medium", "High"];
 
-/**
- * GET /api/projects
- * List projects with search, client, status, priority filters and sorting
- */
+// GET /api/projects - List projects with filters
 export async function GET(request) {
   try {
     await connectToDatabase();
@@ -68,10 +65,7 @@ export async function GET(request) {
   }
 }
 
-/**
- * POST /api/projects
- * Create a new project contract
- */
+// POST /api/projects - Create a new project
 export async function POST(request) {
   try {
     await connectToDatabase();

@@ -6,10 +6,7 @@ import mongoose from "mongoose";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/**
- * GET /api/activities
- * Fetch recent activity history with optional project or type filters
- */
+// GET /api/activities - Fetch recent activity logs
 export async function GET(request) {
   try {
     await connectToDatabase();
